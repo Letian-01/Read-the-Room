@@ -1,0 +1,162 @@
+// coaster scene, ported unchanged from the original artifact's inline script.
+// Runs once in the browser after the product markup is mounted.
+export function initCoaster(T) {
+
+// T is three.js plus OrbitControls, passed in by the component
+const ROOT = document.getElementById('p-coaster');
+// ---------- one texture sheet for the whole model (painted surfaces, shrunk to PS1 size) ----------
+const ATLAS_SRC = '/textures/coaster-atlas.png';
+const R = {"coaster_top": [0, 0, 96, 96], "meter_face": [97, 0, 48, 48], "pole": [146, 0, 16, 48], "bill": [0, 150, 160, 80], "coaster_bottom": [0, 97, 32, 32], "meter_metal": [33, 97, 32, 32], "clamp": [66, 97, 32, 32], "dial": [99, 97, 32, 32], "glass": [162, 150, 40, 40], "pick": [244, 150, 6, 32], "dome": [174, 97, 48, 24], "collar": [223, 97, 32, 16], "liquid": [203, 150, 20, 20], "olive": [224, 150, 12, 12], "coaster_side": [34, 130, 96, 8], "pimento": [237, 150, 6, 6], "slot": [140, 130, 8, 8]};                       // name -> [x, y, w, h] in sheet pixels
+const AW = 256, AH = 256;
+const atlas = new T.TextureLoader().load(ATLAS_SRC);
+atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding;
+// pixel rect -> uv rect, inset half a texel so neighbours never bleed in
+const uvr = (n)=>{ const [x,y,w,h] = R[n]; return [(x+.5)/AW, 1-(y+h-.5)/AH, (x+w-.5)/AW, 1-(y+.5)/AH]; };
+// remap a geometry's own 0..1 UVs into sheet rects, per material group (box faces, cylinder side/caps)
+function uv(geo, rects){
+  const a = geo.attributes.uv, idx = geo.index, done = new Set();
+  const groups = geo.groups.length ? geo.groups : [{start:0, count: idx ? idx.count : a.count, materialIndex:0}];
+  for (const g of groups){
+    const n = Array.isArray(rects) ? rects[g.materialIndex] : rects; if (!n) continue; const r = uvr(n);
+    for (let i = g.start; i < g.start + g.count; i++){
+      const v = idx ? idx.getX(i) : i; if (done.has(v)) continue; done.add(v);
+      a.setXY(v, r[0] + a.getX(v)*(r[2]-r[0]), r[1] + a.getY(v)*(r[3]-r[1]));
+    }
+  }
+  geo.clearGroups(); return geo;
+}
+const SNAP = { value: new T.Vector2(160,120) };
+function snap(m){ m.onBeforeCompile = sh=>{ sh.uniforms.uSnap = SNAP;
+  sh.vertexShader = 'uniform vec2 uSnap;\n' + sh.vertexShader.replace('#include <project_vertex>',
+   '#include <project_vertex>\n vec2 sp = gl_Position.xy / gl_Position.w; sp = floor(sp * uSnap + .5) / uSnap; gl_Position.xy = sp * gl_Position.w;'); }; return m; }
+const SOLID = snap(new T.MeshLambertMaterial({map:atlas, name:'Atlas'}));
+const SOLID2 = snap(new T.MeshLambertMaterial({map:atlas, side:T.DoubleSide, vertexColors:true, name:'AtlasDoubleSided'}));
+const CLEAR = snap(new T.MeshLambertMaterial({map:atlas, transparent:true, side:T.DoubleSide, depthWrite:false, name:'AtlasGlass'}));
+const LIQ = snap(new T.MeshLambertMaterial({map:atlas, transparent:true, opacity:.6, side:T.DoubleSide, depthWrite:false, name:'AtlasLiquid'}));
+const part = (geo, rects, m=SOLID)=> new T.Mesh(uv(geo, rects), m);
+
+// ---------- scene ----------
+const view = document.getElementById('coaster-view');
+const renderer = new T.WebGLRenderer({antialias:false, alpha:true, preserveDrawingBuffer:true});
+renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xffffff), 0);
+view.prepend(renderer.domElement);
+const scene = new T.Scene();
+const cam = new T.PerspectiveCamera(30, 1, .1, 200);
+scene.add(new T.HemisphereLight(0xffffff, 0xb9b4c8, 1.0));
+const sun = new T.DirectionalLight(0xfff4e0, .7); sun.position.set(-6, 14, 9); scene.add(sun);
+const rim = new T.DirectionalLight(0xdfe8ff, .25); rim.position.set(8, 4, -10); scene.add(rim);
+const model = new T.Group(); model.name = 'ParkTipCoaster'; scene.add(model);
+
+// ---------- coaster: printed pulp board ----------
+const S = 10, TH = .32;
+const SIDE = 'coaster_side';
+const coaster = part(new T.BoxGeometry(S, TH, S), [SIDE, SIDE, 'coaster_top', 'coaster_bottom', SIDE, SIDE]);
+coaster.position.y = TH/2; coaster.name = 'Coaster'; model.add(coaster);
+
+// ---------- martini glass: 6-sided lathe ----------
+const glass = new T.Group(); glass.name = 'Martini'; glass.position.set(.7, TH, -.5); model.add(glass);
+const prof = [[0,0],[2.15,0],[2.15,.18],[.2,.55],[.2,5.3],[3.15,8.65]].map(p=>new T.Vector2(p[0],p[1]));
+const glassMesh = part(new T.LatheGeometry(prof, 6), 'glass', CLEAR); glassMesh.renderOrder = 3; glass.add(glassMesh);
+const liq = part(new T.LatheGeometry([[0,5.6],[2.3,7.82]].map(p=>new T.Vector2(p[0],p[1])), 6), 'liquid', LIQ); liq.renderOrder = 1; glass.add(liq);
+const surf = part(new T.CircleGeometry(2.3,6), 'liquid', LIQ); surf.rotation.x = -Math.PI/2; surf.position.y = 7.82; surf.renderOrder = 2; glass.add(surf);
+const pick = new T.Group(); pick.position.set(-.6,6.7,.35); pick.rotation.set(.15,-.35,-.78); glass.add(pick);
+const stick = part(new T.BoxGeometry(.11,5.3,.11), 'pick'); stick.position.y = 2.2; pick.add(stick);
+[0.15, 1.15].forEach((y,i)=>{
+  const o = part(new T.OctahedronGeometry(.58,0), 'olive'); o.scale.set(1,1.25,1); o.position.y = y; o.rotation.y = i*.7; pick.add(o);
+  const pim = part(new T.CylinderGeometry(.22,.22,.08,4), 'pimento'); pim.position.y = y+.62; pick.add(pim);
+});
+
+// ---------- corner clamp ----------
+const corner = new T.Group(); corner.name = 'CornerClamp'; corner.position.set(-S/2+.62, TH, S/2-.62); model.add(corner);
+const clamp = part(new T.BoxGeometry(1.36,.16,1.36), ['meter_metal','meter_metal','clamp','meter_metal','meter_metal','meter_metal']); clamp.position.y = .08; corner.add(clamp);
+const lipA = part(new T.BoxGeometry(1.36,.56,.12), 'meter_metal'); lipA.position.set(0,-.12,.74); corner.add(lipA);
+const lipB = part(new T.BoxGeometry(.12,.56,1.36), 'meter_metal'); lipB.position.set(-.74,-.12,0); corner.add(lipB);
+
+// ---------- mini parking meter ----------
+const meter = new T.Group(); meter.name = 'ParkingMeter'; meter.position.set(-S/2+.62, TH, S/2-.62); meter.rotation.y = .55; model.add(meter);
+const pole = part(new T.CylinderGeometry(.17,.21,2.3,4), ['pole','meter_metal','meter_metal']); pole.position.y = 1.3; meter.add(pole);
+const collar = part(new T.CylinderGeometry(.44,.24,.35,5), ['collar','meter_metal','meter_metal']); collar.position.y = 2.55; meter.add(collar);
+const M = 'meter_metal';
+const head = part(new T.BoxGeometry(1.35,1.2,.85), [M, M, M, M, 'meter_face', M]); head.position.y = 3.3; meter.add(head);
+const dome = part(new T.CylinderGeometry(.675,.675,.85,3,1,false,0,Math.PI), ['dome', 'dial', M]);
+dome.rotation.order = 'ZXY'; dome.rotation.set(Math.PI/2, 0, Math.PI/2); dome.position.y = 3.9; meter.add(dome);
+const slot = part(new T.BoxGeometry(.95,.1,.2), 'slot'); slot.position.set(0,4.55,.02); meter.add(slot);
+// $20 tip, accordion-folded upright (same size: 6.36 x 3.18 unfolded, local units)
+const BL = 6.36, BH = 3.18;
+const pleats = [[.099,1,.03,.06,.8,.8],[.06,-1,-.02,.04,.75,.75],[.17,1,.04,.06,.8,.85],[.30,-1,-.03,.05,.62,1],[.055,1,.06,.22,1.05,.78],[.08,1,-.02,-.12,.95,.5],[.236,1,0,.05,1.05,1]]; // [share of length, direction, height nudge, depth step, crease shade left, right]
+const bpos = [], buv = [], bidx = [], bcol = [];
+let bx = 0, bz = -.14, bu = 0;
+pleats.forEach(([len, dir, dy, dz, sl, sr], i)=>{
+  const dx = dir*Math.sqrt(Math.max((len*BL)**2 - dz*dz, 0)), nz = bz + dz, u1 = bu + len, y0 = dy, y1 = dy + BH, k = bpos.length/3;
+  bpos.push(bx,y0,bz, bx+dx,y0,nz, bx+dx,y1,nz, bx,y1,bz);
+  buv.push(bu,0, u1,0, u1,1, bu,1);
+  const [ca, cb] = dir > 0 ? [sl, sr] : [sr, sl]; bcol.push(ca,ca,ca, cb,cb,cb, cb,cb,cb, ca,ca,ca);
+  bidx.push(k,k+1,k+2, k,k+2,k+3);
+  bx += dx; bz = nz; bu = u1;
+});
+const billGeo = new T.BufferGeometry();
+billGeo.setAttribute('position', new T.Float32BufferAttribute(bpos,3)); billGeo.setAttribute('uv', new T.Float32BufferAttribute(buv,2));
+billGeo.setAttribute('color', new T.Float32BufferAttribute(bcol,3)); billGeo.setIndex(bidx); billGeo.computeBoundingBox();
+const bbx = billGeo.boundingBox; billGeo.translate(-(bbx.min.x+bbx.max.x)/2, -bbx.min.y, -(bbx.min.z+bbx.max.z)/2);
+billGeo.computeVertexNormals();
+const bill = part(billGeo, 'bill', SOLID2); bill.name = 'TwentyBill'; bill.position.set(0,4.55,.02); bill.rotation.set(-.12,0,.1); meter.add(bill);
+meter.scale.setScalar(1.18);
+
+// ---------- camera views + controls ----------
+const ctr = new T.OrbitControls(cam, renderer.domElement);
+ctr.enableDamping = true; ctr.target.set(0,3.4,0); ctr.minDistance = 10; ctr.maxDistance = 60; ctr.autoRotateSpeed = 1.4;
+const V = { hero:[[15,13,23],[0,3.4,0]], front:[[0,5,30],[0,3.8,0]], top:[[0,32,.01],[0,0,0]], meter:[[-1,7.8,15],[-3.6,4.1,3.6]] };
+let tween = null;
+function go(k){ const [p,t] = V[k]; tween = {p0:cam.position.clone(), t0:ctr.target.clone(), p:new T.Vector3(...p), t:new T.Vector3(...t), s:performance.now()}; }
+cam.position.set(...V.hero[0]);
+
+// ---------- render modes: retro = draw small, then band, dither and grain ----------
+let lofi = false, spin = true, LINES = 270;
+const rt = new T.WebGLRenderTarget(4,4,{magFilter:T.NearestFilter,minFilter:T.NearestFilter});
+const post = new T.ShaderMaterial({ transparent:true, uniforms:{ tD:{value:rt.texture}, uT:{value:0}, uOn:{value:1}, uBg:{value:new T.Vector4(1,1,1,1)}, uRes:{value:new T.Vector2(4,4)} },
+  vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+  fragmentShader:`uniform sampler2D tD; uniform float uT, uOn; uniform vec4 uBg; uniform vec2 uRes; varying vec2 vUv;
+    float bay(vec2 p){ int x=int(mod(p.x,4.)), y=int(mod(p.y,4.)); int i=x+y*4;
+      int m[16]; m[0]=0;m[1]=8;m[2]=2;m[3]=10;m[4]=12;m[5]=4;m[6]=14;m[7]=6;m[8]=3;m[9]=11;m[10]=1;m[11]=9;m[12]=15;m[13]=7;m[14]=13;m[15]=5;
+      for(int k=0;k<16;k++){ if(k==i) return float(m[k])/16.; } return 0.; }
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+uT)*43758.5453); }
+    void main(){ vec4 c = texture2D(tD, vUv); vec3 col = pow(max(c.rgb,0.), vec3(1./2.2));
+      if (uOn > .5){ vec2 px = floor(vUv*uRes);
+        col += (hash(px)-.5)*.045;                         // grain
+        col = floor(col*15. + bay(px)) / 15.;              // 15-step banding with ordered dither
+        col = mix(col, col*vec3(1.02,1.,.97), .6); }       // slight warm tint, like old capture
+      float obj = step(.004, c.a);
+      gl_FragColor = mix(uBg, vec4(clamp(col,0.,1.),1.), obj); }`, depthTest:false, depthWrite:false });
+const quad = new T.Mesh(new T.PlaneGeometry(2,2), post); const pScene = new T.Scene(); pScene.add(quad); const pCam = new T.Camera();
+function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+  renderer.setPixelRatio(lofi ? LINES/h : Math.min(devicePixelRatio,2)); renderer.setSize(w,h,false);
+  const bw = renderer.domElement.width, bh = renderer.domElement.height; rt.setSize(bw,bh); post.uniforms.uRes.value.set(bw,bh);
+  SNAP.value.set(lofi ? bw/2 : 4096, lofi ? bh/2 : 4096); post.uniforms.uOn.value = lofi ? 1 : 0;
+  renderer.domElement.classList.toggle('px', lofi); cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
+function draw(){ renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(null); renderer.render(pScene,pCam); }
+const ro = new ResizeObserver(size); ro.observe(view);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduce){ spin = false; document.getElementById('coaster-spin').setAttribute('aria-pressed','false'); }
+ctr.autoRotate = spin;
+
+function loop(now){
+  if (ROOT.hidden){ requestAnimationFrame(loop); return; }
+  if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
+  ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
+}
+document.getElementById('coaster-load').remove(); size(); requestAnimationFrame(loop);
+
+// ---------- buttons ----------
+const press = (el,on)=>el.setAttribute('aria-pressed', on);
+ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
+  ROOT.querySelectorAll('[data-v]').forEach(x=>press(x,x===b)); go(b.dataset.v); }));
+const gb = document.getElementById('coaster-glass');
+gb.addEventListener('click',()=>{ glass.visible = !glass.visible; press(gb, glass.visible); });
+const sb = document.getElementById('coaster-spin');
+sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+
+// hooks for offline export
+window.__coaster = { scene, model, cam, ctr, renderer, glass, go, V, size, draw, rt, post, SNAP, setLines:(n)=>{LINES=n;}, setSpin:(v)=>{spin=v;ctr.autoRotate=v;} };
+
+}
