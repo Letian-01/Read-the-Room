@@ -6,7 +6,7 @@ export function initCoaster(T) {
 const ROOT = document.getElementById('p-coaster');
 // ---------- one texture sheet for the whole model (painted surfaces, shrunk to PS1 size) ----------
 const ATLAS_SRC = '/textures/coaster-atlas.png';
-const R = {"coaster_top": [0, 0, 96, 96], "meter_face": [97, 0, 48, 48], "pole": [146, 0, 16, 48], "bill": [0, 150, 160, 80], "coaster_bottom": [0, 97, 32, 32], "meter_metal": [33, 97, 32, 32], "clamp": [66, 97, 32, 32], "dial": [99, 97, 32, 32], "glass": [162, 150, 40, 40], "pick": [244, 150, 6, 32], "dome": [174, 97, 48, 24], "collar": [223, 97, 32, 16], "liquid": [203, 150, 20, 20], "olive": [224, 150, 12, 12], "coaster_side": [34, 130, 96, 8], "pimento": [237, 150, 6, 6], "slot": [140, 130, 8, 8]};                       // name -> [x, y, w, h] in sheet pixels
+const R = {"coaster_top": [0, 0, 96, 96], "meter_face": [97, 0, 48, 48], "pole": [146, 0, 16, 48], "bill": [0, 150, 160, 80], "coaster_bottom": [0, 97, 32, 32], "meter_metal": [33, 97, 32, 32], "clamp": [66, 97, 32, 32], "dial": [99, 97, 32, 32], "glass": [162, 150, 40, 40], "pick": [244, 150, 6, 32], "dome": [174, 97, 48, 24], "collar": [223, 97, 32, 16], "liquid": [203, 150, 20, 20], "olive": [224, 150, 12, 12], "coaster_side": [34, 130, 96, 8], "pimento": [237, 150, 6, 6], "slot": [140, 130, 8, 8], "coin": [151, 125, 24, 24], "coin_edge": [177, 125, 24, 4]};                       // name -> [x, y, w, h] in sheet pixels
 const AW = 256, AH = 256;
 const atlas = new T.TextureLoader().load(ATLAS_SRC);
 atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding;
@@ -102,10 +102,38 @@ billGeo.computeVertexNormals();
 const bill = part(billGeo, 'bill', SOLID2); bill.name = 'TwentyBill'; bill.position.set(0,4.55,.02); bill.rotation.set(-.12,0,.1); meter.add(bill);
 meter.scale.setScalar(1.18);
 
+// ---------- insert coin: a quarter slides into the slot on the meter face ----------
+const SLOT = new T.Vector3(0, 3.09, .43);                  // the dark slot printed on the face, in meter space
+const coinGeo = uv(new T.CylinderGeometry(.2,.2,.05,10), ['coin_edge','coin','coin']);
+const coins = []; let paid = 0, clunk = 0, actx = null;
+const coinBtn = document.getElementById('coaster-coin');
+function clink(){ try {                                    // tiny synthesised clink + drop, no audio files
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime;
+  [[2600,.0,.12],[3900,.03,.08],[180,.32,.14]].forEach(([f,d,len])=>{ const o = actx.createOscillator(), g = actx.createGain();
+    o.type = f > 1000 ? 'triangle' : 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t+d); g.gain.exponentialRampToValueAtTime(f>1000?.08:.05, t+d+.005);
+    g.gain.exponentialRampToValueAtTime(.0001, t+d+len); o.connect(g).connect(actx.destination); o.start(t+d); o.stop(t+d+len+.02); }); } catch(e){} }
+function insertCoin(){
+  const m = new T.Mesh(coinGeo, SOLID); m.name = 'Coin'; meter.add(m);
+  coins.push({ m, s: performance.now() }); clink();
+}
+function stepCoins(now){
+  for (let i = coins.length-1; i >= 0; i--){ const c = coins[i], k = (now - c.s)/650;
+    if (k >= 1){ meter.remove(c.m); coins.splice(i,1); paid++; clunk = now;
+      if (coinBtn) coinBtn.textContent = 'Insert coin · $' + (paid*.25).toFixed(2); continue; }
+    // hover in front, then slide flat into the slot
+    const a = Math.min(1, k/.45), b = Math.max(0, (k-.45)/.55), e = b*b;
+    c.m.position.set(SLOT.x, SLOT.y + .35*(1-a)*(1-a), SLOT.z + 1.1 - .8*a - (.3+.35)*e);
+    c.m.rotation.set(0, (1-a)*4, 0); c.m.visible = c.m.position.z > SLOT.z - .3;
+  }
+  // little shake of the meter when a coin lands
+  const q = Math.max(0, 1 - (now - clunk)/260); meter.rotation.z = Math.sin(q*18)*.02*q;
+}
+if (coinBtn) coinBtn.addEventListener('click', insertCoin);
+
 // ---------- camera views + controls ----------
 const ctr = new T.OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.target.set(0,3.4,0); ctr.minDistance = 10; ctr.maxDistance = 60; ctr.autoRotateSpeed = 1.4;
-const V = { hero:[[15,13,23],[0,3.4,0]], front:[[0,5,30],[0,3.8,0]], top:[[0,32,.01],[0,0,0]], meter:[[-1,7.8,15],[-3.6,4.1,3.6]] };
+const V = { hero:[[17,14.5,26],[-1.3,3.6,.6]], front:[[0,5,30],[0,3.8,0]], top:[[0,32,.01],[0,0,0]], meter:[[-1,7.8,15],[-3.6,4.1,3.6]] };
 let tween = null;
 function go(k){ const [p,t] = V[k]; tween = {p0:cam.position.clone(), t0:ctr.target.clone(), p:new T.Vector3(...p), t:new T.Vector3(...t), s:performance.now()}; }
 cam.position.set(...V.hero[0]);
@@ -113,7 +141,7 @@ cam.position.set(...V.hero[0]);
 // ---------- render modes: retro = draw small, then band, dither and grain ----------
 let lofi = false, spin = true, LINES = 270;
 const rt = new T.WebGLRenderTarget(4,4,{magFilter:T.NearestFilter,minFilter:T.NearestFilter});
-const post = new T.ShaderMaterial({ transparent:true, uniforms:{ tD:{value:rt.texture}, uT:{value:0}, uOn:{value:1}, uBg:{value:new T.Vector4(1,1,1,1)}, uRes:{value:new T.Vector2(4,4)} },
+const post = new T.ShaderMaterial({ transparent:true, uniforms:{ tD:{value:rt.texture}, uT:{value:0}, uOn:{value:1}, uBg:{value:new T.Vector4(0,0,0,0)}, uRes:{value:new T.Vector2(4,4)} },
   vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
   fragmentShader:`uniform sampler2D tD; uniform float uT, uOn; uniform vec4 uBg; uniform vec2 uRes; varying vec2 vUv;
     float bay(vec2 p){ int x=int(mod(p.x,4.)), y=int(mod(p.y,4.)); int i=x+y*4;
@@ -125,8 +153,8 @@ const post = new T.ShaderMaterial({ transparent:true, uniforms:{ tD:{value:rt.te
         col += (hash(px)-.5)*.045;                         // grain
         col = floor(col*15. + bay(px)) / 15.;              // 15-step banding with ordered dither
         col = mix(col, col*vec3(1.02,1.,.97), .6); }       // slight warm tint, like old capture
-      float obj = step(.004, c.a);
-      gl_FragColor = mix(uBg, vec4(clamp(col,0.,1.),1.), obj); }`, depthTest:false, depthWrite:false });
+      // keep the scene's own coverage, so see-through parts (glass, drink) stay see-through against the page
+      gl_FragColor = vec4(clamp(col,0.,1.), clamp(c.a,0.,1.)); }`, depthTest:false, depthWrite:false });
 const quad = new T.Mesh(new T.PlaneGeometry(2,2), post); const pScene = new T.Scene(); pScene.add(quad); const pCam = new T.Camera();
 function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
   renderer.setPixelRatio(lofi ? LINES/h : Math.min(devicePixelRatio,2)); renderer.setSize(w,h,false);
@@ -143,9 +171,17 @@ function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
-  ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
+  stepCoins(now); ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
 }
 document.getElementById('coaster-load').remove(); size(); requestAnimationFrame(loop);
+
+// ---------- click the meter to insert a coin ----------
+const ray = new T.Raycaster(), ptr = new T.Vector2(); let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e=>{ downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if (!downAt || Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect(); ptr.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ptr, cam); if (ray.intersectObjects(meter.children, true).length) insertCoin(); });
 
 // ---------- buttons ----------
 const press = (el,on)=>el.setAttribute('aria-pressed', on);
@@ -157,6 +193,6 @@ const sb = document.getElementById('coaster-spin');
 sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
 // hooks for offline export
-window.__coaster = { scene, model, cam, ctr, renderer, glass, go, V, size, draw, rt, post, SNAP, setLines:(n)=>{LINES=n;}, setSpin:(v)=>{spin=v;ctr.autoRotate=v;} };
+window.__coaster = { scene, model, cam, ctr, renderer, glass, go, V, size, draw, rt, post, SNAP, setLines:(n)=>{LINES=n;}, setSpin:(v)=>{spin=v;ctr.autoRotate=v;}, insertCoin };
 
 }
