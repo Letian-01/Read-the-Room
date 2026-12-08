@@ -15,8 +15,8 @@ function ModeSwitch() {
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="03" kind="Switch plate" />
         <h1>Mode Switch</h1>
-        <p>A light switch cover where the toggle reads Light Mode and Dark Mode instead of on and off. Flip it here and this page flips with it.</p>
-        <Spec rows={[["Type", "Light switch cover"], ["States", "Light / Dark"], ["Linked to", "This page"], ["Dark mode", "Glow print"]]} />
+        <p>Physical light switch that toggles between light and dark mode.</p>
+        <Spec rows={[["Matl", "NYLON"], ["Room", "LIVING"], ["Dim", "4\u2033 x 6\u2033"], ["No.", "RTR-LIV-01"]]} />
       </header>
 
       <section className="stage">

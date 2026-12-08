@@ -12,8 +12,8 @@ const TABS = [
   { id: "blind", label: "Read Between the Blinds", kind: "Window blind", line: "Slatted blind, two printed faces" },
   { id: "coaster", label: "Meter Coaster", kind: "Bar coaster", line: "Coaster with a tip meter" },
   { id: "switch", label: "Mode Switch", kind: "Switch plate", line: "Light switch cover, light / dark" },
-  { id: "doormat", label: "CAPTCHA Doormat", kind: "Doormat", line: "Plush mat with a text CAPTCHA" },
-  { id: "terms", label: "Terms and Conditions Doormat", kind: "Doormat", line: "Plush mat with terms and conditions" },
+  { id: "doormat", label: "2-Factor", kind: "Doormat", line: "Plush mat with a text CAPTCHA" },
+  { id: "terms", label: "Come In!", kind: "Doormat", line: "Plush mat with terms and conditions" },
 ] as const;
 // "shop" is the home page; the product tabs open from its cards
 type Tab = "shop" | (typeof TABS)[number]["id"];
