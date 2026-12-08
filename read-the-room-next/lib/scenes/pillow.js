@@ -27,6 +27,10 @@ const BUBBLES = [
     text:"What did she mean by “ok.” with a full stop? Nobody types a full stop by accident. I should read it again. No. Phone down, eyes closed. I’ll reply in the morning, when I’m a calmer, better rested person who doesn’t count punctuation." },
 ];
 
+// pic 1's layout sits high on the case; drop the whole design so it is centred on the pillow top
+const DROP = .13;
+for (const b of BUBBLES){ b.cy += DROP; for (const t of b.trail) t[1] += DROP; }
+
 // ---------- textures: painted at full size, then shrunk to texel size ----------
 let seed = 7;
 const rnd = ()=>{ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
