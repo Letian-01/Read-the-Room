@@ -53,6 +53,28 @@ const SIDE = 'coaster_side';
 const coaster = part(new T.BoxGeometry(S, TH, S), [SIDE, SIDE, 'coaster_top', 'coaster_bottom', SIDE, SIDE]);
 coaster.position.y = TH/2; coaster.name = 'Coaster'; model.add(coaster);
 
+// ---------- raised road paint: the border and PARK stand proud of the board, one block per painted texel ----------
+// 96x96 mask of the painted texels on coaster_top (rows in base 36), so the blocks sit exactly on the paint.
+const PAINT_MASK = "0,0,0,0,0,12vwzoefjlykjgcnpc,25rtzcsv37x52wpbpc,4bjnyplq6fua5tenk0,8n3bxf7gcvokbmtb6o,8ddcoi3ugz6x6rq600,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfsoecusvet5fc0,83ndfsqlt254r9n8ww,83ndfrabmqzpnlrqw0,83ndfr1kamfda7exuo,83ndfra9h6vfz7pza8,83ndfsrd7pwcm0sbmo,83ndfsp8udjlya8928,83ndfqvjyphusior8g,83ndfqwer9r250w7hc,83ndfqwe53jw4smleo,83ndfqw4d4dnwb8ag0,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,8ddcoi3ugz6x6rq600,8n3bxf7gcvokbmtb6o,4bjnyplq6fua5tenk0,25rtzcsv37x52wpbpc,12vwzoefjlykjgcnpc,0,0,0,0,0".split(',').map(r=>{ let b = 0n; for (const ch of r) b = b*36n + BigInt(parseInt(ch,36)); return b.toString(2).padStart(96,'0'); });
+{
+  const N = 96, EH = .07, step = S/(N-1), [ax, ay] = R.coaster_top;   // texel centres span the board edge to edge
+  const on = (i,j)=> i>=0 && j>=0 && i<N && j<N && PAINT_MASK[j][i] === '1';
+  const pos = [], uvs = [];
+  const quad = (a,b,c,d,u,v)=>{ pos.push(...a,...b,...c, ...a,...c,...d); for (let k=0;k<6;k++) uvs.push(u,v); };
+  for (let j=0;j<N;j++) for (let i=0;i<N;i++){ if (!on(i,j)) continue;
+    const x0 = -S/2 + (i-.5)*step, x1 = x0 + step, z0 = -S/2 + (j-.5)*step, z1 = z0 + step, y0 = TH, y1 = TH + EH;
+    const u = (ax+i+.5)/AW, v = 1-(ay+j+.5)/AH;            // each block takes its own paint texel, top and sides
+    quad([x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],u,v);                       // top
+    if (!on(i,j+1)) quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],u,v);       // front wall
+    if (!on(i,j-1)) quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],u,v);       // back wall
+    if (!on(i+1,j)) quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],u,v);       // right wall
+    if (!on(i-1,j)) quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],u,v);       // left wall
+  }
+  const eg = new T.BufferGeometry();
+  eg.setAttribute('position', new T.Float32BufferAttribute(pos,3)); eg.setAttribute('uv', new T.Float32BufferAttribute(uvs,2)); eg.computeVertexNormals();
+  const emboss = new T.Mesh(eg, SOLID); emboss.name = 'RaisedPaint'; model.add(emboss);
+}
+
 // ---------- martini glass: 6-sided lathe ----------
 const glass = new T.Group(); glass.name = 'Martini'; glass.position.set(.7, TH, -.5); model.add(glass);
 const prof = [[0,0],[2.15,0],[2.15,.18],[.2,.55],[.2,5.3],[3.15,8.65]].map(p=>new T.Vector2(p[0],p[1]));
