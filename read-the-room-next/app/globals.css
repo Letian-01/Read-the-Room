@@ -231,7 +231,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
    ground, text and frame colour per product; the square grid is the frame colour at low strength.
    Used on the shop card and behind the live model on the product page, in both themes. */
 .card[href="#blind"],#p-blind .view,
-.card[href="#pillow"],#p-pillow .view{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
+.card[href="#pillow"],#p-pillow .view,.card[href="#scales"],#p-scales .view{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#coaster"],#p-coaster .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#switch"],#p-switch .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#doormat"],#p-doormat .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
