@@ -1,6 +1,6 @@
 /* VOICE: industrial product catalogue, International Typographic Style
    IDEA: each product is a drawing sheet: spec table on the left, the live model on a plotted panel
-   COLOUR: three colours only: blue #3a69a3, paper #f7f7f7, ink #333333. Solid, no tints. Dark mode: blue ground, paper text and lines, ink accents.
+   COLOUR: blue #3a69a3, paper #f7f7f7, ink #333333, plus sky #6da0c6 and grey #8c8c8c for the product tags. Dark mode: blue ground, paper text and lines, ink accents.
    TYPE: TWK Burns (variable) for everything; weight sets the hierarchy
    LINE: hairlines for structure, one heavier rule to open each block, dimension lines with ticks
    LOOK (design.png): ink hairlines on paper, a heavier outer frame, thin uppercase titles,
@@ -12,6 +12,8 @@
   color-scheme:light dark;
   /* the only three colours on the page */
   --c-blue:#3a69a3;--c-paper:#f7f7f7;--c-ink:#333333;
+  /* added with the product tags: a lighter sky blue and a mid grey */
+  --c-sky:#6da0c6;--c-grey:#8c8c8c;
   /* light: paper ground, ink text, blue lines. dark: blue ground, paper text and lines, ink accents */
   --paper:light-dark(var(--c-paper),var(--c-blue));
   --panel:light-dark(var(--c-paper),var(--c-blue));
@@ -223,6 +225,39 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
   .tabs a i{display:none}
 }
 
-/* dark (blueprint) mode: square plotting grid like the blue artboard, in place of dots */
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .view:not(.dark),:root:not([data-theme=light]) .card-img{background-image:linear-gradient(var(--gridline) 1px,transparent 1px),linear-gradient(90deg,var(--gridline) 1px,transparent 1px);background-position:-1px -1px}}
-:root[data-theme=dark] .view:not(.dark),:root[data-theme=dark] .card-img{background-image:linear-gradient(var(--gridline) 1px,transparent 1px),linear-gradient(90deg,var(--gridline) 1px,transparent 1px);background-position:-1px -1px}
+
+/* ---------- product tags (product-tag_RTR-*.png): each object has its own coloured tag ----------
+   ground, text and frame colour per product; the square grid is the frame colour at low strength.
+   Used on the shop card and behind the live model on the product page, in both themes. */
+.card[href="#blind"],#p-blind .view,
+.card[href="#pillow"],#p-pillow .view{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
+.card[href="#coaster"],#p-coaster .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
+.card[href="#switch"],#p-switch .view{--tag:var(--c-grey);--tag-fg:var(--c-paper);--tag-rule:var(--c-ink)}
+.card[href="#doormat"],#p-doormat .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
+.card[href="#terms"],#p-terms .view{--tag:var(--c-paper);--tag-fg:var(--c-ink);--tag-rule:var(--c-blue)}
+#p-switch .view.dark{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
+.card,.view{--tag-line:color-mix(in srgb,var(--tag-rule) 32%,transparent)}
+
+/* shop card as a tag: title on top, model on the grid below */
+.shop-grid li{container-type:inline-size}
+.card{background-color:var(--tag);color:var(--tag-fg);transition:background-color .45s;
+  background-image:linear-gradient(var(--tag-line) 1px,transparent 1px),linear-gradient(90deg,var(--tag-line) 1px,transparent 1px);
+  background-size:12.5cqi 12.5cqi;background-position:-1px -1px}
+.card-img,:root[data-theme] .card-img{background-image:none}
+.card-foot{order:-1;margin:0 0 4px;padding:0 0 12px;border:0;border-bottom:1px solid var(--tag-rule)}
+.card-foot strong{font:40 clamp(22px,1.9vw,30px)/.98 var(--sans);letter-spacing:-.015em}
+.card-foot small{margin-top:6px;font:40 14px/1.3 var(--sans)}
+.card-go{border-color:currentColor}
+.card:hover .card-go{background:var(--tag-fg);border-color:var(--tag-fg);color:var(--tag)}
+.card:focus-visible{outline-color:var(--tag-fg)}
+
+/* product page: the live model sits on its tag */
+.prod > .stage{container-type:inline-size}
+.view{background-color:var(--tag);
+  background-image:linear-gradient(var(--tag-line) 1px,transparent 1px),linear-gradient(90deg,var(--tag-line) 1px,transparent 1px);
+  background-size:6.25cqi 6.25cqi;background-position:-1px -1px}
+.view .frame,.view .hint,.view .load{color:var(--tag-fg)}
+.view .dim{color:var(--tag-fg)}
+.view .dim span,.view .tblock,.view.dark .dim span,.view.dark .tblock{background:var(--tag)}
+.view .tblock{border-color:var(--tag-rule)}
+.view .tblock div{border-color:var(--tag-rule)}
