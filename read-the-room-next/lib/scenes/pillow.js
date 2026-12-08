@@ -1,0 +1,285 @@
+// Sleep On It pillowcase: a plump white cotton pillow embroidered with five thought
+// bubbles, laid out after the user's pic 1. Each bubble holds a real bedtime thought,
+// set in Myriad (the artwork's typeface) and flowed around the bubbles stitched on top
+// of it, so no line hides under another bubble.
+// Show modes: the pillow alone (default), the person (a black low-poly bust lofted from
+// the profile silhouette of pic 2), and Sleep on it: the person lying on their side on
+// the pillow, so from above the profile sits over the bubbles like pic 3.
+// Crisp geometry at full resolution; only the embroidery texture is pixelated.
+
+export function initPillow(T) {
+const ROOT = document.getElementById('p-pillow');
+const view = document.getElementById('pillow-view');
+
+// ---------- the thoughts ----------
+// Bubbles in pillow-top fractions, back to front (later ones are stitched over earlier ones).
+// tone: light grey satin with ink thread, or dark grey satin with white thread, as in pic 1.
+const BUBBLES = [
+  { cx:.377, cy:.262, rx:.104, ry:.196, dark:true, trail:[[.428,.483,.016],[.441,.533,.009]],
+    text:"Did I say “you too” when the waiter said enjoy your meal? I did. He is telling his family about it right now." },
+  { cx:.187, cy:.418, rx:.122, ry:.358, dark:false, trail:[[.264,.760,.016],[.288,.806,.009]],
+    text:"Should I take the new job? More money, a desk by the window, a manager who says “circle back” and means it. But I like my team. I like knowing where the good mugs are. Everyone says sleep on it, so here I am, sleeping on it. Any minute now the answer will come to me. Any minute." },
+  { cx:.651, cy:.614, rx:.217, ry:.118, dark:false, trail:[[.796,.740,.016],[.778,.795,.009]],
+    text:"Remember: buy oat milk, call Mum back, return the parcel, and figure out what I actually want from life. In that order." },
+  { cx:.596, cy:.506, rx:.081, ry:.219, dark:true, trail:[[.524,.706,.016],[.505,.761,.009]],
+    text:"Is it too late to learn the cello? Everyone says it’s never too late. Everyone also says that at 2 a.m." },
+  { cx:.742, cy:.200, rx:.204, ry:.196, dark:false, trail:[[.867,.403,.017],[.848,.463,.009]],
+    text:"What did she mean by “ok.” with a full stop? Nobody types a full stop by accident. I should read it again. No. Phone down, eyes closed. I’ll reply in the morning, when I’m a calmer, better rested person who doesn’t count punctuation." },
+];
+
+// ---------- textures: painted at full size, then shrunk to texel size ----------
+let seed = 7;
+const rnd = ()=>{ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const canvas = (w,h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.encoding = T.sRGBEncoding; return t; };
+function shrink(big, small){ const x = small.getContext('2d'); x.imageSmoothingQuality = 'high'; x.clearRect(0,0,small.width,small.height); x.drawImage(big, 0, 0, small.width, small.height); }
+
+const W = 13, D = 8;                       // pillow footprint, world units
+const PW = 2080, PH = 1280, SW = 728, SH = 448;   // big paint canvas and the texel-size print
+const big = canvas(PW, PH), small = canvas(SW, SH);
+const topMap = nearest(new T.CanvasTexture(small));
+const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
+
+// split a paragraph into lines that fit the room left in each band of the bubble
+function layout(x, b, front, size){
+  const lh = size * 1.18, pad = size * .9, words = b.text.split(' ');
+  const ex = b.rx*PW, ey = b.ry*PH, cx = b.cx*PW, cy = b.cy*PH;
+  // where a line at height y can go: the bubble's chord, minus any bubble stitched over it
+  const room = (y)=>{
+    const top = y - lh*.42, bot = y + lh*.42; let lo = Infinity, hi = -Infinity;
+    for (const yy of [top, bot]){ const k = 1 - ((yy - cy)/(ey - pad*.6))**2; if (k <= 0) return null;
+      const h = (ex - pad) * Math.sqrt(k); lo = Math.min(lo, -h); hi = Math.max(hi, h); }
+    let segs = [[cx - Math.min(-lo, hi), cx + Math.min(-lo, hi)]];
+    for (const f of front){ const fx = f.cx*PW, fy = f.cy*PH, fex = f.rx*PW + size*.6, fey = f.ry*PH + size*.6;
+      let w = 0; for (const yy of [top, y, bot]){ const k = 1 - ((yy - fy)/fey)**2; if (k > 0) w = Math.max(w, fex*Math.sqrt(k)); }
+      if (!w) continue; const out = [];
+      for (const [a, c] of segs){ if (fx + w <= a || fx - w >= c){ out.push([a, c]); continue; }
+        if (fx - w > a) out.push([a, fx - w]); if (fx + w < c) out.push([fx + w, c]); }
+      segs = out; }
+    segs = segs.filter(([a, c])=>c - a > size*2.2);
+    return segs.length ? segs.reduce((m, s)=>s[1]-s[0] > m[1]-m[0] ? s : m) : null;
+  };
+  // try a start height; return lines or null if the words don't fit
+  const fit = (y0)=>{ const lines = []; let i = 0;
+    for (let y = y0; i < words.length; y += lh){
+      if (y > cy + ey) return null; const r = room(y); if (!r) { if (lines.length) return null; continue; }
+      let line = words[i]; if (x.measureText(line).width > r[1]-r[0]) return null; i++;
+      while (i < words.length && x.measureText(line + ' ' + words[i]).width <= r[1]-r[0]) line += ' ' + words[i++];
+      lines.push([line, (r[0]+r[1])/2, y]); }
+    return lines; };
+  // centre the paragraph vertically: shrink the type until it fits, then pick the start that centres it
+  let best = null;
+  for (let y0 = cy - ey + pad; y0 < cy; y0 += lh*.25){ const l = fit(y0); if (!l) continue;
+    const mid = (l[0][2] + l[l.length-1][2]) / 2, score = Math.abs(mid - cy);
+    if (!best || score < best.score) best = { l, score }; }
+  return best ? best.l : null;
+}
+
+function satin(x, b){
+  const cx = b.cx*PW, cy = b.cy*PH, ex = b.rx*PW, ey = b.ry*PH;
+  x.save(); x.beginPath(); x.ellipse(cx, cy, ex, ey, 0, 0, Math.PI*2); x.clip();
+  x.fillStyle = b.dark ? '#7d7d7d' : '#d7d7d5'; x.fillRect(cx-ex, cy-ey, ex*2, ey*2);
+  // satin stitch: long parallel floats across the fill
+  x.strokeStyle = b.dark ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.35)'; x.lineWidth = 2;
+  for (let s = -ey*2; s < ex*2 + ey*2; s += 6){ x.beginPath(); x.moveTo(cx - ex + s, cy - ey); x.lineTo(cx - ex + s - ey*.6, cy + ey); x.stroke(); }
+  x.restore();
+  // edge: a raised split-stitch outline, slightly darker than the fill
+  x.strokeStyle = b.dark ? '#6b6b6b' : '#c3c3c1'; x.lineWidth = 6;
+  x.beginPath(); x.ellipse(cx, cy, ex - 2, ey - 2, 0, 0, Math.PI*2); x.stroke();
+}
+
+function paintTop(){
+  const x = big.getContext('2d');
+  // white cotton: base, a fine plain weave, and a few soft folds pressed in
+  x.fillStyle = '#f5f5f3'; x.fillRect(0, 0, PW, PH);
+  seed = 11; x.globalAlpha = .05; x.fillStyle = '#9a9a96';
+  for (let i = 0; i < PW; i += 4) x.fillRect(i, 0, 1, PH);
+  for (let j = 0; j < PH; j += 4) x.fillRect(0, j, PW, 1);
+  x.globalAlpha = 1;
+  // the open end: a turned-back hem with a line of straight stitches
+  x.fillStyle = '#eeeeec'; x.fillRect(PW*.915, 0, PW*.085, PH);
+  x.strokeStyle = '#d2d2cf'; x.lineWidth = 3; x.setLineDash([16, 10]);
+  x.beginPath(); x.moveTo(PW*.925, 0); x.lineTo(PW*.925, PH); x.stroke(); x.setLineDash([]);
+  x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(PW*.913, 0, 4, PH);
+
+  const size = 41;
+  BUBBLES.forEach((b, i)=>{
+    for (const [tx, ty, r] of b.trail){
+      x.fillStyle = b.dark ? '#7d7d7d' : '#d7d7d5'; x.beginPath(); x.arc(tx*PW, ty*PH, r*PW, 0, Math.PI*2); x.fill();
+      x.strokeStyle = b.dark ? '#6b6b6b' : '#c3c3c1'; x.lineWidth = 5; x.stroke(); }
+    satin(x, b);
+    x.font = `${size}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let s = size, lines = null;
+    while (!lines && s > 22){ x.font = `${s}px ${FONT}`; lines = layout(x, b, BUBBLES.slice(i+1), s); if (!lines) s -= 2; }
+    for (const [t, lx, ly] of lines || []){
+      // thread: a dark under-stitch a hair below, then the face of the letter
+      x.fillStyle = b.dark ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,.12)'; x.fillText(t, lx + 1, ly + 2);
+      x.fillStyle = b.dark ? '#f7f7f7' : '#262626'; x.fillText(t, lx, ly); }
+  });
+  shrink(big, small);
+  // cotton speckle so the flat-on print still reads as fabric
+  const sx = small.getContext('2d'), d = sx.getImageData(0, 0, SW, SH), a = d.data; seed = 21;
+  for (let i = 0; i < a.length; i += 4){ const k = .96 + rnd()*.05; a[i] = Math.min(255, a[i]*k); a[i+1] = Math.min(255, a[i+1]*k); a[i+2] = Math.min(255, a[i+2]*k); }
+  sx.putImageData(d, 0, 0); topMap.needsUpdate = true;
+}
+paintTop();
+// the artwork's typeface: repaint once Myriad has loaded
+new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
+  .then(f=>{ document.fonts.add(f); paintTop(); }).catch(()=>{})
+  .finally(()=>document.getElementById('pillow-load')?.remove());
+
+// plain cotton for the underside
+function cottonTex(){
+  const c = canvas(128, 128), x = c.getContext('2d'); x.fillStyle = '#f1f1ef'; x.fillRect(0, 0, 128, 128);
+  x.fillStyle = 'rgba(0,0,0,.04)'; for (let i = 0; i < 128; i += 2) x.fillRect(i, 0, 1, 128);
+  const s = canvas(32, 32); shrink(c, s); const t = nearest(new T.CanvasTexture(s)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(6, 4); return t;
+}
+
+// ---------- scene ----------
+const renderer = new T.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xffffff), 0);
+view.prepend(renderer.domElement);
+const scene = new T.Scene();
+const cam = new T.PerspectiveCamera(30, 1, .1, 300);
+scene.add(new T.HemisphereLight(0xffffff, 0xa9a4b8, .5));
+const sun = new T.DirectionalLight(0xfff4e0, 1.0); sun.position.set(-9, 9, 7); scene.add(sun);
+const rim = new T.DirectionalLight(0xdfe8ff, .25); rim.position.set(9, 5, -10); scene.add(rim);
+
+// ---------- pillow: two quilted surfaces pinched together at a seam ----------
+// u, v run -1..1 across the footprint; the puff falls to zero at the seam, so the corners pinch into ears.
+const NU = 64, NV = 40, H = 1.5, HB = .55, SEAM = .62;
+const puff = (u, v)=>Math.pow(Math.max(0, 1 - Math.abs(u)**3.2), .55) * Math.pow(Math.max(0, 1 - Math.abs(v)**2.6), .6);
+// a few loose folds, stronger near the edges where the case gathers
+const fold = (u, v)=>{ const e = Math.max(Math.abs(u), Math.abs(v))**2;
+  return (.05*Math.sin(u*9.1 + v*3.3) + .04*Math.sin(v*11.7 - u*5.2) + .03*Math.sin(u*21 + v*13)) * (.25 + e); };
+const DENT = { x:.3, z:-.6, r:2.4, depth:.45 };   // where the head sinks in, in world units
+let dent = 0;   // 0..1, eased in while someone is sleeping on it
+function side(sign){
+  const g = new T.PlaneGeometry(2, 2, NU, NV), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++){ const u = p.getX(i), v = -p.getY(i);
+    uv.setXY(i, (u + 1)/2, sign > 0 ? 1 - (v + 1)/2 : (v + 1)/2);
+    // the outline bows in a little along each edge, like a stuffed case
+    const x = u * W/2 * (1 - .035*(1 - v*v)), z = v * D/2 * (1 - .06*(1 - u*u));
+    p.setXYZ(i, x, 0, z); }
+  if (sign < 0) g.index.array.reverse();
+  g.userData.base = Float32Array.from(p.array); return g;
+}
+const topGeo = side(1), botGeo = side(-1);
+function shape(){
+  for (const [g, sign] of [[topGeo, 1], [botGeo, -1]]){
+    const p = g.attributes.position, b = g.userData.base;
+    for (let i = 0; i < p.count; i++){ const x = b[i*3], z = b[i*3+2], u = x/(W/2), v = z/(D/2), f = puff(u, v);
+      let y = sign > 0 ? SEAM + H*f + fold(u, v)*f : SEAM - HB*f*.95 - .02*f;
+      if (sign < 0) y = Math.max(0, y);
+      if (sign > 0 && dent){ const d2 = ((x - DENT.x)**2*.55 + (z - DENT.z)**2) / DENT.r**2; y -= dent * DENT.depth * f * Math.exp(-d2*2.2); }
+      p.setY(i, y); }
+    p.needsUpdate = true; g.computeVertexNormals(); }
+}
+shape();
+const pillow = new T.Group(); pillow.name = 'Pillow'; scene.add(pillow);
+const TOP = new T.MeshLambertMaterial({ map: topMap, name:'Embroidery' });
+const BOT = new T.MeshLambertMaterial({ map: cottonTex(), name:'Cotton' });
+const topMesh = new T.Mesh(topGeo, TOP); topMesh.name = 'PillowTop'; pillow.add(topMesh);
+pillow.add(new T.Mesh(botGeo, BOT));
+pillow.rotation.y = -.04;
+
+// ---------- person: a bust lofted from the pic 2 profile ----------
+// The profile, traced in image pixels (770 x 886, face to the left): front edge and back edge, top to bottom.
+const FRONT = [[450,78],[330,104],[262,146],[226,205],[218,262],[196,290],[160,318],[142,342],[140,362],[160,380],[150,402],
+  [144,420],[138,438],[146,452],[139,466],[136,500],[146,530],[178,548],[238,556],[284,580],[304,630],[322,700],[300,748],[262,806],[232,886]];
+const BACK = [[450,78],[540,96],[610,140],[660,210],[680,290],[672,370],[650,440],[612,500],[560,540],[540,560],[540,620],
+  [556,690],[598,760],[650,830],[680,886]];
+// half-width across the shoulders (side to side) at each height
+const WIDTH = [[78,0],[86,70],[100,120],[130,165],[180,195],[260,212],[360,212],[440,200],[500,180],[545,150],[575,118],
+  [640,112],[700,124],[740,170],[780,260],[830,330],[886,360]];
+const lerpAt = (pts, y)=>{ for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]){ const [y0, a] = pts[i-1], [y1, b] = pts[i]; return a + (b - a)*(y - y0)/(y1 - y0); } return pts[pts.length-1][1]; };
+const edge = (pts)=>pts.map(([x, y])=>[y, x]);
+const FE = edge(FRONT), BE = edge(BACK);
+const S = .0108, END = 90;   // END: how far the rounded chest runs past the traced edge, image px   // image pixels to world units
+// twist > 0 turns the head a quarter turn about the neck, as when lying on your back with your cheek on the pillow
+function bustGeo(twist){
+  // below the traced edge the chest rounds off like a carved bust, so no flat cut shows when it lies down
+  const ys = []; for (let y = 80; y < 886; y += y < 140 ? 6 : y < 600 ? 14 : 22) ys.push(y);
+  for (let k = 0; k < 6; k++) ys.push(886 + END*Math.sin(k/6*Math.PI/2));
+  const R = 20, pos = [], idx = [], AX = (420 - 450)*S;
+  const put = (x, y, z)=>{ // x, z in world units about the image's x = 450; y in image pixels
+    const k = Math.min(1, Math.max(0, (720 - y)/170)), f = -twist * Math.PI/2 * k*k*(3 - 2*k);
+    const dx = x - AX; pos.push(AX + dx*Math.cos(f) + z*Math.sin(f), (886 - y)*S, -dx*Math.sin(f) + z*Math.cos(f)); };
+  put(0, 78, 0);   // crown
+  for (const y of ys){
+    const r = y > 886 ? Math.sqrt(Math.max(.04, 1 - ((y - 886)/END)**2)) : 1;
+    const xf = lerpAt(FE, y), xb = lerpAt(BE, y), c = (xf + xb)/2, a = r*(xb - xf)/2, b = r*lerpAt(WIDTH, y);
+    for (let j = 0; j < R; j++){ const t = j/R*Math.PI*2, ct = Math.cos(t);
+      // narrower toward the face, so the nose and chin read as a ridge
+      const z = b * Math.sin(t) * (1 - .32*Math.max(0, ct)**2);
+      put((c - a*ct - 450)*S, y, z*S); }
+  }
+  for (let j = 0; j < R; j++) idx.push(0, 1 + (j+1)%R, 1 + j);
+  for (let r = 0; r < ys.length - 1; r++) for (let j = 0; j < R; j++){
+    const a = 1 + r*R + j, b = 1 + r*R + (j+1)%R, c = a + R, d = b + R; idx.push(a, b, c, b, d, c); }
+  const base = pos.length/3; put((lerpAt(FE,886)/2 + lerpAt(BE,886)/2 - 450)*S, 886 + END, 0);
+  const last = 1 + (ys.length - 1)*R; for (let j = 0; j < R; j++) idx.push(base, last + j, last + (j+1)%R);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const n = g.toNonIndexed(); n.computeVertexNormals(); return n;
+}
+const INK = new T.MeshLambertMaterial({ color: 0x050505, flatShading: true, side: T.DoubleSide, name:'Silhouette' });
+const person = new T.Mesh(bustGeo(0), INK); person.name = 'Person'; scene.add(person);
+// asleep: on their back, shoulders flat, cheek in the dent and the face turned to the left,
+// so from above the profile lies over the bubbles as in pic 3
+const sleeper = new T.Mesh(bustGeo(1), INK); sleeper.name = 'Sleeper'; scene.add(sleeper);
+{ const m = new T.Matrix4().makeBasis(new T.Vector3(0,-1,0), new T.Vector3(0,0,-1), new T.Vector3(1,0,0)); sleeper.quaternion.setFromRotationMatrix(m); }
+const LIE_Y = 3.62; sleeper.position.set(.4, LIE_Y, 5.6);
+
+// ---------- show modes ----------
+let mode = 'pillow', drop = null;
+function show(m){
+  mode = m; pillow.visible = m !== 'person'; person.visible = m === 'person'; sleeper.visible = m === 'sleep';
+  if (m === 'sleep') drop = performance.now();
+  ROOT.querySelectorAll('[data-m]').forEach(b=>press(b, b.dataset.m === m));
+  go(m === 'person' ? 'hero' : m === 'sleep' ? 'top' : 'hero');
+  ROOT.querySelectorAll('[data-v]').forEach(b=>press(b, b.dataset.v === (m === 'sleep' ? 'top' : 'hero')));
+}
+
+// ---------- camera views + controls ----------
+const ctr = new T.OrbitControls(cam, renderer.domElement);
+ctr.enableDamping = true; ctr.target.set(0,1,0); ctr.minDistance = 6; ctr.maxDistance = 70; ctr.autoRotateSpeed = 1.4;
+const V = {
+  pillow: { hero:[[11,12,17],[0,.8,0]], top:[[0,26,.01],[0,0,0]], edge:[[2,2.2,19],[0,1,0]], close:[[-3.5,11,7.5],[-2.5,1.5,-1.4]] },
+  person: { hero:[[-6,7.5,16],[0,5.2,0]], top:[[0,30,.01],[0,4,0]], edge:[[0,5.6,20],[0,5.2,0]], close:[[-9,8.5,8],[-2,7.4,0]] },
+  sleep:  { hero:[[5,19,19],[0,1.5,.8]], top:[[0,30,1.21],[0,0,1.2]], edge:[[-20,4,4],[0,2,1.2]], close:[[-6,13,10],[-1.5,2.5,-.8]] },
+};
+let tween = null;
+function go(k){ const [pp,t] = V[mode][k]; tween = {p0:cam.position.clone(), t0:ctr.target.clone(), p:new T.Vector3(...pp), t:new T.Vector3(...t), s:performance.now()}; }
+cam.position.set(...V.pillow.hero[0]); ctr.target.set(...V.pillow.hero[1]);
+
+function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(w,h,false);
+  cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
+const ro = new ResizeObserver(size); ro.observe(view);
+let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sb = document.getElementById('pillow-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
+
+function loop(now){
+  if (ROOT.hidden){ requestAnimationFrame(loop); return; }
+  if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
+  // the head settles in: the pillow gives under it while the person lowers into place
+  const goal = mode === 'sleep' ? 1 : 0;
+  if (Math.abs(dent - goal) > .002){ dent += (goal - dent) * .12; shape(); }
+  else if (dent !== goal){ dent = goal; shape(); }
+  if (drop !== null){ const k = Math.min(1, (now - drop)/650), e = 1 - (1 - k)**3;
+    sleeper.position.y = LIE_Y + (1 - e)*2.2; if (k === 1) drop = null; }
+  ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
+}
+size(); requestAnimationFrame(loop);
+
+const press = (el,on)=>el.setAttribute('aria-pressed', on);
+ROOT.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click', ()=>show(b.dataset.m)));
+ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
+  ROOT.querySelectorAll('[data-v]').forEach(x=>press(x,x===b)); go(b.dataset.v); }));
+sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+show('pillow');
+
+// hooks for offline export
+window.__pillow = { scene, cam, ctr, renderer, show, go, repaint: paintTop };
+}
