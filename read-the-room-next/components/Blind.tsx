@@ -15,8 +15,8 @@ function Blind() {
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="01" kind="Window blind" />
         <h1>Read Between the Blinds</h1>
-        <p>A slatted blind with a different paragraph printed on each face. Tilt it one way and it tells one story. Tilt it the other way and it says the opposite.</p>
-        <Spec rows={[["Type", "Slatted blind"], ["Faces", "2, printed"], ["Tilt", "\u00b180\u00b0"], ["Reading", "A up / B down"]]} />
+        <p>Keep the nosy neighbors entertained either way.</p>
+        <Spec rows={[["Matl", "VINYL"], ["Room", "BEDROOM"], ["Dim", "40\u2033 x 60\u2033"], ["No.", "RTR-BED-02"]]} />
       </header>
 
       <section className="stage">

@@ -14,9 +14,9 @@ function TermsMat() {
       <header>
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="05" kind="Doormat" />
-        <h1>Terms and Conditions Doormat</h1>
-        <p>A white plush doormat printed with a wall of terms and conditions and two buttons, Decline and Accept. By stepping on it, you agree. Nobody reads it anyway.</p>
-        <Spec rows={[["Type", "Plush doormat"], ["Backing", "Latex, non-slip"], ["Print", "Terms + 2 buttons"], ["Read by", "Nobody"]]} />
+        <h1>Come In!</h1>
+        <p>Doormat with terms and conditions.</p>
+        <Spec rows={[["Matl", "POLYESTER"], ["Room", "ENTRY"], ["Dim", "24\u2033 x 36\u2033"], ["No.", "RTR-ENT-01"]]} />
       </header>
 
       <section className="stage">

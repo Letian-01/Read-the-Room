@@ -15,8 +15,13 @@ function Coaster() {
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="02" kind="Bar coaster" />
         <h1>Meter Coaster</h1>
-        <p>Bar coaster with a mini parking meter on the corner that holds tips. Low-poly model wrapped in painted surface textures from one 256px texture sheet in the style of a PS1 or N64 asset.</p>
-        <Spec rows={[["Type", "Coaster + tip meter"], ["Texture", "256 px sheet"], ["Style", "PS1 / N64 low-poly"], ["Holds", "Tips"]]} />
+        <p>
+          A mini parking spot for the all the martinis in the world.
+          <br />
+          <br />
+          *Comes with martini glass.
+        </p>
+        <Spec rows={[["Matl", "VINYL, GLASS"], ["Room", "LIVING"], ["Dim", "4\u2033 x 4\u2033 x 3.75\u2033"], ["No.", "RTR-LIV-02"]]} />
       </header>
 
       <section className="stage">

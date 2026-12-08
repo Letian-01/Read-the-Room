@@ -77,7 +77,7 @@ header p{margin:0 0 24px;color:var(--ink);font-weight:40;font-size:15px;line-hei
 .spec div{display:grid;grid-template-columns:72px 1fr;gap:8px;padding:5px 10px 7px 6px;border-bottom:1px solid var(--hair)}
 .spec div:last-child{border-bottom:0}
 .spec dt{font:130 9.5px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
-.spec dd{margin:0;padding-top:8px;font:25 19px/1.1 var(--sans);letter-spacing:0;text-transform:uppercase;color:var(--mute);text-align:right}
+.spec dd{margin:0;padding-top:8px;font:25 19px/1.1 var(--sans);letter-spacing:0;text-transform:none;color:var(--mute);text-align:right}
 
 /* ---------- controls: labelled rows, segmented square buttons ---------- */
 .grp{display:flex;flex-wrap:wrap;align-items:center;padding:12px 0 13px;border-top:1px solid var(--hair)}
@@ -226,15 +226,16 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 }
 
 
-/* ---------- product tags (product-tag_RTR-*.png): each object has its own coloured tag ----------
+/* ---------- product tags (Product tags/product-tag_RTR-*.png): each object has its own coloured tag ----------
+   colour follows the tag's room code: BED ink, LIV blue, ENT sky (OBJ grey and KIT paper for objects not on the site yet)
    ground, text and frame colour per product; the square grid is the frame colour at low strength.
    Used on the shop card and behind the live model on the product page, in both themes. */
 .card[href="#blind"],#p-blind .view,
 .card[href="#pillow"],#p-pillow .view{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#coaster"],#p-coaster .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
-.card[href="#switch"],#p-switch .view{--tag:var(--c-grey);--tag-fg:var(--c-paper);--tag-rule:var(--c-ink)}
+.card[href="#switch"],#p-switch .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#doormat"],#p-doormat .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
-.card[href="#terms"],#p-terms .view{--tag:var(--c-paper);--tag-fg:var(--c-ink);--tag-rule:var(--c-blue)}
+.card[href="#terms"],#p-terms .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 #p-switch .view.dark{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card,.view{--tag-line:color-mix(in srgb,var(--tag-rule) 32%,transparent)}
 

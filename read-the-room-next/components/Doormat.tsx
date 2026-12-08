@@ -14,9 +14,9 @@ function Doormat() {
       <header>
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="04" kind="Doormat" />
-        <h1>CAPTCHA Doormat</h1>
-        <p>A white plush doormat printed with a wavy text CAPTCHA that reads &ldquo;Read the Room&rdquo;. Type the word above before you come in. Try it below and the mat prints what you type.</p>
-        <Spec rows={[["Type", "Plush doormat"], ["Backing", "Latex, non-slip"], ["Print", "Text CAPTCHA"], ["Answer", "Read the Room"]]} />
+        <h1>2-Factor</h1>
+        <p>Doormat with the timeless two-factor authentication: CAPTCHA.</p>
+        <Spec rows={[["Matl", "POLYESTER"], ["Room", "ENTRY"], ["Dim", "24\u2033 x 36\u2033"], ["No.", "RTR-ENT-03"]]} />
       </header>
 
       <section className="stage">
