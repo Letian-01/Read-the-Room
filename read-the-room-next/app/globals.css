@@ -181,7 +181,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .card-img{position:relative;display:block;aspect-ratio:1;margin:0 0 16px;
   background-image:radial-gradient(circle,var(--gridline) 1px,transparent 1.2px);background-size:calc(100% / 8) calc(100% / 8);background-position:center}
 .card-img img{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain;transition:transform .35s}
-.card-img canvas{position:absolute;inset:6%;width:88%;height:88%;transition:transform .35s}
+.card-img canvas{position:absolute;inset:0;width:100%;height:100%;transition:transform .35s}
 .card-img canvas:not([data-live]){visibility:hidden}
 .card-img:has(canvas[data-live]) img{visibility:hidden}
 .card:hover .card-img canvas{transform:scale(1.04)}

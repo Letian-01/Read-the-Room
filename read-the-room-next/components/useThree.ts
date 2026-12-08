@@ -12,9 +12,26 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 const spinButtons = (scope: ParentNode, pressed: string) =>
   scope.querySelectorAll<HTMLButtonElement>(`button[id$="-spin"][aria-pressed="${pressed}"]`);
 
+// While a scene renders off screen for the shop cards, its camera pulls back by
+// this factor so the model has room around it at every turntable angle. The shop
+// crops in by the same factor, so the model shows at the same size, uncut.
+export const OFFSTAGE_ZOOM = 0.7;
+
 class ProductControls extends OrbitControls {
   constructor(...args: ConstructorParameters<typeof OrbitControls>) {
     super(...args);
+    const update = this.update;
+    this.update = () => {
+      const cam = this.object as THREE.PerspectiveCamera;
+      const el = this.domElement;
+      const off = el instanceof HTMLElement && !!el.closest(".prod.offstage");
+      const zoom = off ? OFFSTAGE_ZOOM : 1;
+      if (cam.isPerspectiveCamera && cam.zoom !== zoom) {
+        cam.zoom = zoom;
+        cam.updateProjectionMatrix();
+      }
+      return update.call(this);
+    };
     this.addEventListener("start", () => {
       const el = this.domElement;
       const page = el instanceof HTMLElement ? el.closest(".prod") : null;
