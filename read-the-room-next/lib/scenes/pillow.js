@@ -101,8 +101,10 @@ function satin(x, b){
   x.beginPath(); x.ellipse(cx, cy, ex - 2, ey - 2, 0, 0, Math.PI*2); x.stroke();
 }
 
-function paintTop(){
-  const x = big.getContext('2d');
+// bare = the underside: same cotton, weave, hem and speckle, without the embroidery
+function paintTop(bare){
+  const B = bare ? canvas(PW, PH) : big, Sm = bare ? canvas(SW, SH) : small;
+  const x = B.getContext('2d');
   // white cotton: base, a fine plain weave, and a few soft folds pressed in
   x.fillStyle = '#f5f5f3'; x.fillRect(0, 0, PW, PH);
   seed = 11; x.globalAlpha = .05; x.fillStyle = '#9a9a96';
@@ -116,7 +118,7 @@ function paintTop(){
   x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(PW*.913, 0, 4, PH);
 
   const size = 41;
-  BUBBLES.forEach((b, i)=>{
+  if (!bare) BUBBLES.forEach((b, i)=>{
     for (const [tx, ty, r] of b.trail){
       x.fillStyle = b.dark ? '#7d7d7d' : '#d7d7d5'; x.beginPath(); x.arc(tx*PW, ty*PH, r*PW, 0, Math.PI*2); x.fill();
       x.strokeStyle = b.dark ? '#6b6b6b' : '#c3c3c1'; x.lineWidth = 5; x.stroke(); }
@@ -129,24 +131,19 @@ function paintTop(){
       x.fillStyle = b.dark ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,.12)'; x.fillText(t, lx + 1, ly + 2);
       x.fillStyle = b.dark ? '#f7f7f7' : '#262626'; x.fillText(t, lx, ly); }
   });
-  shrink(big, small);
+  shrink(B, Sm);
   // cotton speckle so the flat-on print still reads as fabric
-  const sx = small.getContext('2d'), d = sx.getImageData(0, 0, SW, SH), a = d.data; seed = 21;
+  const sx = Sm.getContext('2d'), d = sx.getImageData(0, 0, SW, SH), a = d.data; seed = 21;
   for (let i = 0; i < a.length; i += 4){ const k = .96 + rnd()*.05; a[i] = Math.min(255, a[i]*k); a[i+1] = Math.min(255, a[i+1]*k); a[i+2] = Math.min(255, a[i+2]*k); }
-  sx.putImageData(d, 0, 0); topMap.needsUpdate = true;
+  sx.putImageData(d, 0, 0);
+  if (bare) return nearest(new T.CanvasTexture(Sm));
+  topMap.needsUpdate = true;
 }
 paintTop();
 // the artwork's typeface: repaint once Myriad has loaded
 new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .then(f=>{ document.fonts.add(f); paintTop(); }).catch(()=>{})
   .finally(()=>document.getElementById('pillow-load')?.remove());
-
-// plain cotton for the underside
-function cottonTex(){
-  const c = canvas(128, 128), x = c.getContext('2d'); x.fillStyle = '#f1f1ef'; x.fillRect(0, 0, 128, 128);
-  x.fillStyle = 'rgba(0,0,0,.04)'; for (let i = 0; i < 128; i += 2) x.fillRect(i, 0, 1, 128);
-  const s = canvas(32, 32); shrink(c, s); const t = nearest(new T.CanvasTexture(s)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(6, 4); return t;
-}
 
 // ---------- scene ----------
 const renderer = new T.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
@@ -157,6 +154,8 @@ const cam = new T.PerspectiveCamera(30, 1, .1, 300);
 scene.add(new T.HemisphereLight(0xffffff, 0xa9a4b8, .5));
 const sun = new T.DirectionalLight(0xfff4e0, 1.0); sun.position.set(-9, 9, 7); scene.add(sun);
 const rim = new T.DirectionalLight(0xdfe8ff, .25); rim.position.set(9, 5, -10); scene.add(rim);
+// soft bounce from below, so the underside of the pillow reads as the same white cotton when turned over
+const under = new T.DirectionalLight(0xffffff, .55); under.position.set(4, -12, 6); scene.add(under);
 
 // ---------- pillow: two quilted surfaces pinched together at a seam ----------
 // u, v run -1..1 across the footprint; the puff falls to zero at the seam, so the corners pinch into ears.
@@ -190,8 +189,8 @@ function shape(){
 }
 shape();
 const pillow = new T.Group(); pillow.name = 'Pillow'; scene.add(pillow);
-const TOP = new T.MeshLambertMaterial({ map: topMap, name:'Embroidery' });
-const BOT = new T.MeshLambertMaterial({ map: cottonTex(), name:'Cotton' });
+const TOP = new T.MeshLambertMaterial({ map: topMap, side: T.DoubleSide, name:'Embroidery' });
+const BOT = new T.MeshLambertMaterial({ map: paintTop(true), side: T.DoubleSide, name:'Cotton' });
 const topMesh = new T.Mesh(topGeo, TOP); topMesh.name = 'PillowTop'; pillow.add(topMesh);
 pillow.add(new T.Mesh(botGeo, BOT));
 pillow.rotation.y = -.04;
