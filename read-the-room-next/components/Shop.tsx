@@ -3,6 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import Logo from "./Logo";
+import { OFFSTAGE_ZOOM } from "./useThree";
 
 // The logo flips light / dark. It goes through the Mode Switch's own buttons
 // so the switch model, its lighting and the page theme stay in step.
@@ -16,6 +17,7 @@ function toggleTheme() {
 }
 
 // crop tighter on the smaller objects so each fills its card
+// (relative to the card's inner 88%; the canvas itself now fills the card so turning models keep their corners)
 const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12 };
 
 export type ShopItem = { id: string; label: string; kind: string; line: string };
@@ -35,7 +37,9 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
         const px = Math.round(box.width * Math.min(devicePixelRatio, 2));
         if (!px) return;
         if (dst.width !== px) dst.width = dst.height = px;
-        const s = Math.min(src.width, src.height) * (ZOOM[dst.dataset.src ?? ""] ?? 1);
+        // the off-screen camera is pulled back by OFFSTAGE_ZOOM and the canvas spans the full card
+        // instead of its inner 88%, so crop in to match and the model keeps its size
+        const s = (Math.min(src.width, src.height) * (ZOOM[dst.dataset.src ?? ""] ?? 1) * OFFSTAGE_ZOOM) / 0.88;
         const x = dst.getContext("2d");
         if (!x) return;
         x.imageSmoothingEnabled = !src.classList.contains("px");
