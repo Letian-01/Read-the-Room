@@ -167,20 +167,22 @@ const fold = (u, v)=>{ const e = Math.max(Math.abs(u), Math.abs(v))**2;
 const DENT = { x:-.2, z:.3, r:2.4, depth:.45 };   // where the head sinks in, in world units
 let dent = 0;   // 0..1, eased in while someone is sleeping on it
 function side(sign){
-  const g = new T.PlaneGeometry(2, 2, NU, NV), p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++){ const u = p.getX(i), v = -p.getY(i);
+  const g = new T.PlaneGeometry(2, 2, NU, NV), p = g.attributes.position, uv = g.attributes.uv, own = new Float32Array(p.count*2);
+  for (let i = 0; i < p.count; i++){ const u = p.getX(i), v = -p.getY(i); own[i*2] = u; own[i*2+1] = v;
     uv.setXY(i, (u + 1)/2, sign > 0 ? 1 - (v + 1)/2 : (v + 1)/2);
     // the outline bows in a little along each edge, like a stuffed case
     const x = u * W/2 * (1 - .035*(1 - v*v)), z = v * D/2 * (1 - .06*(1 - u*u));
     p.setXYZ(i, x, 0, z); }
   if (sign < 0) g.index.array.reverse();
-  g.userData.base = Float32Array.from(p.array); return g;
+  g.userData.base = Float32Array.from(p.array); g.userData.own = own;
+  // keep each vertex's own u, v: the bowed outline must not shift where the puff falls to zero at the seam
+  return g;
 }
 const topGeo = side(1), botGeo = side(-1);
 function shape(){
   for (const [g, sign] of [[topGeo, 1], [botGeo, -1]]){
-    const p = g.attributes.position, b = g.userData.base;
-    for (let i = 0; i < p.count; i++){ const x = b[i*3], z = b[i*3+2], u = x/(W/2), v = z/(D/2), f = puff(u, v);
+    const p = g.attributes.position, b = g.userData.base, o = g.userData.own;
+    for (let i = 0; i < p.count; i++){ const x = b[i*3], z = b[i*3+2], u = o[i*2], v = o[i*2+1], f = puff(u, v);
       let y = sign > 0 ? SEAM + H*f + fold(u, v)*f : SEAM - HB*f*.95 - .02*f;
       if (sign < 0) y = Math.max(0, y);
       if (sign > 0 && dent){ const d2 = ((x - DENT.x)**2*.55 + (z - DENT.z)**2) / DENT.r**2; y -= dent * DENT.depth * f * Math.exp(-d2*2.2); }
