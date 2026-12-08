@@ -2,7 +2,9 @@
    IDEA: each product is a drawing sheet: spec table on the left, the live model on a plotted panel
    COLOUR: three colours only: blue #3a69a3, paper #f7f7f7, ink #333333. Solid, no tints. Dark mode: blue ground, paper text and lines, ink accents.
    TYPE: TWK Burns (variable) for everything; weight sets the hierarchy
-   LINE: hairlines for structure, one heavier rule to open each block, dimension lines with ticks */
+   LINE: hairlines for structure, one heavier rule to open each block, dimension lines with ticks
+   LOOK (design.png): ink hairlines on paper, a heavier outer frame, thin uppercase titles,
+   title-block cells with a tiny bold label top-left and a large thin value set right */
 
 @font-face{font-family:'TWK Burns';src:url(/fonts/TWKBurns-VariableUpright.ttf) format('truetype');font-weight:10 210;font-style:normal;font-display:swap}
 
@@ -15,7 +17,7 @@
   --panel:light-dark(var(--c-paper),var(--c-blue));
   --ink:light-dark(var(--c-ink),var(--c-paper));
   --mute:light-dark(var(--c-ink),var(--c-paper));
-  --hair:light-dark(var(--c-blue),var(--c-paper));
+  --hair:light-dark(var(--c-ink),var(--c-paper));
   --rule:light-dark(var(--c-ink),var(--c-paper));
   --blue:light-dark(var(--c-blue),var(--c-ink));
   --on-blue:light-dark(var(--c-paper),var(--c-paper));
@@ -65,14 +67,15 @@ transition:background-color .45s,color .45s}
 
 .eyebrow{max-width:none;display:flex;justify-content:space-between;align-items:baseline;margin:0 0 18px;padding-bottom:8px;border-bottom:1px solid var(--rule);font:55 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .eyebrow span:first-child{font:25 44px/1 var(--sans);letter-spacing:-.04em;color:var(--blue)}
-h1{font:120 clamp(30px,2.7vw,42px)/1.02 var(--sans);letter-spacing:-.035em;margin:0 0 16px}
-header p{margin:0 0 24px;color:var(--ink);font-size:14.5px;line-height:1.55;max-width:44ch}
+h1{font:35 clamp(32px,3vw,46px)/1 var(--sans);letter-spacing:-.02em;text-transform:uppercase;margin:0 0 14px}
+header p{margin:0 0 24px;color:var(--ink);font-weight:40;font-size:15px;line-height:1.4;max-width:30ch}
 
 /* spec table: heavy rule on top, hairline rows, mono values */
-.spec{margin:0 0 28px;border-top:2px solid var(--rule)}
-.spec div{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair)}
-.spec dt{font:90 12px var(--sans);color:var(--ink)}
-.spec dd{margin:0;font:55 11.5px var(--mono);letter-spacing:.02em;text-transform:uppercase;color:var(--mute);text-align:right}
+.spec{margin:0 0 28px;border:1px solid var(--rule);border-top-width:2px}
+.spec div{display:grid;grid-template-columns:72px 1fr;gap:8px;padding:5px 10px 7px 6px;border-bottom:1px solid var(--hair)}
+.spec div:last-child{border-bottom:0}
+.spec dt{font:130 9.5px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.spec dd{margin:0;padding-top:8px;font:25 19px/1.1 var(--sans);letter-spacing:0;text-transform:uppercase;color:var(--mute);text-align:right}
 
 /* ---------- controls: labelled rows, segmented square buttons ---------- */
 .grp{display:flex;flex-wrap:wrap;align-items:center;padding:12px 0 13px;border-top:1px solid var(--hair)}
@@ -97,7 +100,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 
 /* ---------- viewer: plotted panel with crop marks, dimension lines, title block ---------- */
 .view{position:relative;height:clamp(480px,calc(100vh - var(--nav) - 48px),900px);background:var(--panel);overflow:hidden;transition:background-color .45s;
-  outline:1px solid var(--hair);outline-offset:-1px;
+  outline:2px solid var(--rule);outline-offset:-2px;
   background-image:radial-gradient(circle,var(--gridline) 1px,transparent 1.2px);background-size:calc(100% / 12) calc(100% / 8);background-position:center}
 .view.dark{background-color:var(--c-ink);--gridline:var(--c-blue)}
 .view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
@@ -131,13 +134,13 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .view.dark .tblock{background:var(--c-ink)}
 .tblock div{padding:6px 12px 7px;border-left:1px solid currentColor}
 .tblock div:first-child{border-left:0}
-.tblock dt{font:55 9px var(--mono);letter-spacing:.12em;text-transform:uppercase}
-.tblock dd{margin:2px 0 0;font:90 12px var(--sans);white-space:nowrap}
+.tblock dt{font:130 9px var(--sans);letter-spacing:.04em;text-transform:uppercase}
+.tblock dd{margin:4px 0 0;font:25 17px/1.1 var(--sans);text-transform:uppercase;text-align:right;white-space:nowrap}
 
 /* ---------- blind texts: blueprint band and paper panel, numbered rows ---------- */
 .texts{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--rule);margin-bottom:56px}
 .side{padding:22px 28px 26px;counter-reset:ln}
-.side h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid currentColor;font:90 20px/1.2 var(--sans);letter-spacing:-.02em}
+.side h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid currentColor;font:35 24px/1.1 var(--sans);letter-spacing:-.01em;text-transform:uppercase}
 .side ol{margin:0;padding:0;list-style:none}
 .side li{counter-increment:ln;display:grid;grid-template-columns:40px 1fr;padding:6px 0;border-bottom:1px solid var(--hair);font-size:15px;line-height:1.5}
 .side li::before{content:counter(ln,decimal-leading-zero);font:55 11px/2.1 var(--mono);color:var(--blue)}
@@ -163,11 +166,11 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .theme-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:6px}
 .shop-logo svg{display:block;height:calc(clamp(64px,9vw,136px) * .72);width:auto}
 .shop-head h1:not(.shop-logo){font:120 clamp(64px,9vw,136px)/.86 var(--sans);letter-spacing:-.045em;text-transform:uppercase;margin:0}
-.shop-head p{margin:0;max-width:36ch;font-size:14.5px;line-height:1.55}
+.shop-head p{margin:0;max-width:36ch;font-weight:40;font-size:15px;line-height:1.4}
 .shop-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:12px 0;border-top:2px solid var(--rule);border-bottom:1px solid var(--hair);font:55 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .shop-bar b{font-weight:90;margin:0 6px 0 0}
 .shop-bar span + span b{margin-left:18px}
-.shop-grid{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--hair);border-left:1px solid var(--hair)}
+.shop-grid{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--hair);border-left:1px solid var(--hair);outline:2px solid var(--rule);outline-offset:-1px}
 .shop-grid li{border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 .card{display:flex;flex-direction:column;height:100%;padding:16px;color:var(--ink);text-decoration:none}
 .card:focus-visible{outline:2px solid var(--blue);outline-offset:-4px}
@@ -183,8 +186,8 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .card[href="#coaster"] .card-img img{image-rendering:pixelated}
 .card:hover .card-img img{transform:scale(1.04)}
 .card-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:end;gap:12px;padding-top:12px;border-top:1px solid var(--hair)}
-.card-foot strong{display:block;font:90 17px/1.2 var(--sans);letter-spacing:-.015em}
-.card-foot small{display:block;margin-top:3px;font:55 12.5px/1.4 var(--sans)}
+.card-foot strong{display:block;font:35 20px/1.1 var(--sans);letter-spacing:-.01em;text-transform:uppercase}
+.card-foot small{display:block;margin-top:4px;font:40 13px/1.4 var(--sans)}
 .card-go{flex:none;font:90 12px var(--sans);padding:6px 10px;border:1px solid var(--rule);transition:background-color .15s,color .15s,border-color .15s}
 .card-go::after{content:" \2192"}
 .card:hover .card-go{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
@@ -219,3 +222,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
   .tabs a{font-size:13px}
   .tabs a i{display:none}
 }
+
+/* dark (blueprint) mode: square plotting grid like the blue artboard, in place of dots */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .view:not(.dark),:root:not([data-theme=light]) .card-img{background-image:linear-gradient(var(--gridline) 1px,transparent 1px),linear-gradient(90deg,var(--gridline) 1px,transparent 1px);background-position:-1px -1px}}
+:root[data-theme=dark] .view:not(.dark),:root[data-theme=dark] .card-img{background-image:linear-gradient(var(--gridline) 1px,transparent 1px),linear-gradient(90deg,var(--gridline) 1px,transparent 1px);background-position:-1px -1px}
