@@ -2,9 +2,9 @@
 // bubbles, laid out after the user's pic 1. Each bubble holds a real bedtime thought,
 // set in Myriad (the artwork's typeface) and flowed around the bubbles stitched on top
 // of it, so no line hides under another bubble.
-// Show modes: the pillow alone (default), the person (a black low-poly bust lofted from
-// the profile silhouette of pic 2), and Sleep on it: the person lying on their side on
-// the pillow, so from above the profile sits over the bubbles like pic 3.
+// Show modes: the pillow alone (default), and Sleep on it: a black low-poly bust lofted
+// from the profile silhouette of pic 2, lying on the pillow so from above the profile
+// sits over the bubbles like pic 3.
 // Crisp geometry at full resolution; only the embroidery texture is pixelated.
 
 export function initPillow(T) {
@@ -227,7 +227,6 @@ function bustGeo(twist){
   const n = g.toNonIndexed(); n.computeVertexNormals(); return n;
 }
 const INK = new T.MeshLambertMaterial({ color: 0x050505, flatShading: true, side: T.DoubleSide, name:'Silhouette' });
-const person = new T.Mesh(bustGeo(0), INK); person.name = 'Person'; scene.add(person);
 // asleep: on their back, shoulders flat, cheek in the dent and the face turned to the left,
 // so from above the profile lies over the bubbles as in pic 3
 const sleeper = new T.Mesh(bustGeo(1), INK); sleeper.name = 'Sleeper'; scene.add(sleeper);
@@ -237,10 +236,10 @@ const LIE_Y = 3.62; sleeper.position.set(.4, LIE_Y, 5.6);
 // ---------- show modes ----------
 let mode = 'pillow', drop = null;
 function show(m){
-  mode = m; pillow.visible = m !== 'person'; person.visible = m === 'person'; sleeper.visible = m === 'sleep';
+  mode = m; sleeper.visible = m === 'sleep';
   if (m === 'sleep') drop = performance.now();
   ROOT.querySelectorAll('[data-m]').forEach(b=>press(b, b.dataset.m === m));
-  go(m === 'person' ? 'hero' : m === 'sleep' ? 'top' : 'hero');
+  go(m === 'sleep' ? 'top' : 'hero');
   ROOT.querySelectorAll('[data-v]').forEach(b=>press(b, b.dataset.v === (m === 'sleep' ? 'top' : 'hero')));
 }
 
@@ -249,7 +248,6 @@ const ctr = new T.OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.target.set(0,1,0); ctr.minDistance = 6; ctr.maxDistance = 70; ctr.autoRotateSpeed = 1.4;
 const V = {
   pillow: { hero:[[11,12,17],[0,.8,0]], top:[[0,26,.01],[0,0,0]], edge:[[2,2.2,19],[0,1,0]], close:[[-3.5,11,7.5],[-2.5,1.5,-1.4]] },
-  person: { hero:[[-6,7.5,16],[0,5.2,0]], top:[[0,30,.01],[0,4,0]], edge:[[0,5.6,20],[0,5.2,0]], close:[[-9,8.5,8],[-2,7.4,0]] },
   sleep:  { hero:[[5,19,19],[0,1.5,.8]], top:[[0,30,1.21],[0,0,1.2]], edge:[[-20,4,4],[0,2,1.2]], close:[[-6,13,10],[-1.5,2.5,-.8]] },
 };
 let tween = null;
