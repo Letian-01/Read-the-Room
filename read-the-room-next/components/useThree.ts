@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 // Turntable rules for every product viewer:
-// - it is on whenever a product page is opened;
+// - it is on, at the default view, whenever the shop or a product page is opened;
 // - the first drag, click or scroll on the model turns it off.
 // Both go through each scene's own Turntable button, so its state and label stay in step.
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -24,9 +24,14 @@ class ProductControls extends OrbitControls {
 }
 
 if (typeof window !== "undefined") {
-  // after Products has shown the new tab, switch every turntable back on
+  // after Products has shown the new tab, put every viewer back to its default
+  // view (the first View button, which undoes any zoom or preset) and switch its
+  // turntable back on, so the shop cards and a freshly opened page always start there
   window.addEventListener("hashchange", () =>
     requestAnimationFrame(() => {
+      document.querySelectorAll(".prod").forEach((page) => {
+        page.querySelector<HTMLButtonElement>("button[data-v]")?.click();
+      });
       if (!reduceMotion()) spinButtons(document, "false").forEach((b) => b.click());
     }),
   );
