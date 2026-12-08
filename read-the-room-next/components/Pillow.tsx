@@ -14,9 +14,9 @@ function Pillow() {
       <header>
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="06" kind="Pillowcase" />
-        <h1>Sleep On It Pillowcase</h1>
-        <p>A white cotton pillowcase embroidered with the thoughts that keep you up: the job offer, the text that ended in a full stop, the waiter you told to enjoy his meal too. Lay your head on them and sleep on it.</p>
-        <Spec rows={[["Type", "Pillowcase"], ["Fabric", "White cotton"], ["Finish", "Satin-stitch embroidery"], ["Thoughts", "5, unresolved"]]} />
+        <h1>Pillowcase</h1>
+        <p>Pillowcase with all of pros and cons from the day. Sleep on it!</p>
+        <Spec rows={[["Matl", "SILK"], ["Room", "BEDROOM"], ["Dim", "20\u2033 x 30\u2033"], ["No.", "RTR-BED-01"]]} />
       </header>
 
       <section className="stage">
