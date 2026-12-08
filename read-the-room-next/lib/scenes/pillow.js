@@ -27,9 +27,18 @@ const BUBBLES = [
     text:"What did she mean by “ok.” with a full stop? Nobody types a full stop by accident. I should read it again. No. Phone down, eyes closed. I’ll reply in the morning, when I’m a calmer, better rested person who doesn’t count punctuation." },
 ];
 
-// pic 1's layout sits high on the case; drop the whole design so it is centred on the pillow top
-const DROP = .13;
-for (const b of BUBBLES){ b.cy += DROP; for (const t of b.trail) t[1] += DROP; }
+// fit the whole design, trails included, into this box on the pillow top (fractions of the top);
+// placed by the user on the Top view
+const PW_PH = 2080/1280;
+const BOX = { x0:.076, x1:.936, y0:.135, y1:.862 };
+let FIT = 1;
+{ let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+  for (const b of BUBBLES){ x0 = Math.min(x0, b.cx - b.rx); x1 = Math.max(x1, b.cx + b.rx); y0 = Math.min(y0, b.cy - b.ry); y1 = Math.max(y1, b.cy + b.ry);
+    for (const [tx, ty, r] of b.trail){ y1 = Math.max(y1, ty + r*PW_PH); x1 = Math.max(x1, tx + r); } }
+  const sx = (BOX.x1 - BOX.x0)/(x1 - x0), sy = (BOX.y1 - BOX.y0)/(y1 - y0); FIT = Math.min(sx, sy);
+  const mx = (x)=>BOX.x0 + (x - x0)*sx, my = (y)=>BOX.y0 + (y - y0)*sy;
+  for (const b of BUBBLES){ b.cx = mx(b.cx); b.cy = my(b.cy); b.rx *= sx; b.ry *= sy;
+    for (const t of b.trail){ t[0] = mx(t[0]); t[1] = my(t[1]); t[2] *= FIT; } } }
 
 // ---------- textures: painted at full size, then shrunk to texel size ----------
 let seed = 7;
@@ -106,7 +115,7 @@ function paintTop(){
   x.beginPath(); x.moveTo(PW*.925, 0); x.lineTo(PW*.925, PH); x.stroke(); x.setLineDash([]);
   x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(PW*.913, 0, 4, PH);
 
-  const size = 41;
+  const size = Math.round(41*Math.min(1, FIT + .04));
   BUBBLES.forEach((b, i)=>{
     for (const [tx, ty, r] of b.trail){
       x.fillStyle = b.dark ? '#7d7d7d' : '#d7d7d5'; x.beginPath(); x.arc(tx*PW, ty*PH, r*PW, 0, Math.PI*2); x.fill();
