@@ -30,6 +30,9 @@ if (typeof window !== "undefined") {
   window.addEventListener("hashchange", () =>
     requestAnimationFrame(() => {
       document.querySelectorAll(".prod").forEach((page) => {
+        // the first Show button too (the pillowcases' Sleep on it goes back to the bare pillow)
+        // (only there: the Mode Switch's data-m buttons set the site theme and must stay put)
+        if (page.querySelector('[data-m="sleep"]')) page.querySelector<HTMLButtonElement>("button[data-m]")?.click();
         page.querySelector<HTMLButtonElement>("button[data-v]")?.click();
       });
       if (!reduceMotion()) spinButtons(document, "false").forEach((b) => b.click());

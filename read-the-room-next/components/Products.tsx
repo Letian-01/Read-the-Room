@@ -7,6 +7,7 @@ import ModeSwitch from "./ModeSwitch";
 import Doormat from "./Doormat";
 import TermsMat from "./TermsMat";
 import Pillow from "./Pillow";
+import ScalePillow from "./ScalePillow";
 import Shop from "./Shop";
 
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
   { id: "doormat", label: "2-Factor", kind: "Doormat", line: "Plush mat with a text CAPTCHA" },
   { id: "terms", label: "Come In!", kind: "Doormat", line: "Plush mat with terms and conditions" },
   { id: "pillow", label: "Pillowcase", kind: "Pillowcase", line: "Cotton case embroidered with thought bubbles" },
+  { id: "scales", label: "Pillowcase, Scales", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
 ] as const;
 // "shop" is the home page; the product tabs open from its cards
 type Tab = "shop" | (typeof TABS)[number]["id"];
@@ -70,6 +72,9 @@ export default function Products() {
       </div>
       <div className={stage(tab, "pillow")} id="p-pillow" hidden={!shown(tab, "pillow")}>
         <Pillow />
+      </div>
+      <div className={stage(tab, "scales")} id="p-scales" hidden={!shown(tab, "scales")}>
+        <ScalePillow />
       </div>
     </>
   );

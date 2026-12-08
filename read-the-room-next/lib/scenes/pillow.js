@@ -7,9 +7,15 @@
 // sits over the bubbles like pic 3.
 // Crisp geometry at full resolution; only the embroidery texture is pixelated.
 
-export function initPillow(T) {
-const ROOT = document.getElementById('p-pillow');
-const view = document.getElementById('pillow-view');
+// Shared by both pillowcases: the pillow, the sleeper and the page wiring are the same;
+// each case supplies only its embroidery (design paints it in big-canvas pixels).
+//   key: id prefix; the page provides #p-<key>, #<key>-view, #<key>-load, #<key>-spin
+export function initPillow(T) { createPillow(T, 'pillow'); }
+export function initScalePillow(T) { createPillow(T, 'scales', paintScales); }
+
+function createPillow(T, key, design) {
+const ROOT = document.getElementById('p-' + key);
+const view = document.getElementById(key + '-view');
 
 // ---------- the thoughts ----------
 // Bubbles in pillow-top fractions, back to front (later ones are stitched over earlier ones).
@@ -118,7 +124,8 @@ function paintTop(bare){
   x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(PW*.913, 0, 4, PH);
 
   const size = 41;
-  if (!bare) BUBBLES.forEach((b, i)=>{
+  if (!bare && design) design(x, { PW, PH, FONT });
+  else if (!bare) BUBBLES.forEach((b, i)=>{
     for (const [tx, ty, r] of b.trail){
       x.fillStyle = b.dark ? '#7d7d7d' : '#d7d7d5'; x.beginPath(); x.arc(tx*PW, ty*PH, r*PW, 0, Math.PI*2); x.fill();
       x.strokeStyle = b.dark ? '#6b6b6b' : '#c3c3c1'; x.lineWidth = 5; x.stroke(); }
@@ -143,7 +150,7 @@ paintTop();
 // the artwork's typeface: repaint once Myriad has loaded
 new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .then(f=>{ document.fonts.add(f); paintTop(); }).catch(()=>{})
-  .finally(()=>document.getElementById('pillow-load')?.remove());
+  .finally(()=>document.getElementById(key + '-load')?.remove());
 
 // ---------- scene ----------
 const renderer = new T.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
@@ -269,7 +276,7 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
   cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
 const ro = new ResizeObserver(size); ro.observe(view);
 let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sb = document.getElementById('pillow-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
+const sb = document.getElementById(key + '-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
@@ -293,5 +300,82 @@ sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb,
 show('pillow');
 
 // hooks for offline export
-window.__pillow = { scene, cam, ctr, renderer, show, go, repaint: paintTop };
+window['__' + key] = { scene, cam, ctr, renderer, show, go, repaint: paintTop };
+}
+
+// ---------- the second case: a balance scale weighing the day's pros against its cons ----------
+// Laid out after the user's artwork: a beam across the top, a post down to a domed base, and two
+// tapered pans that hold the day's pros (left) and cons (right), labelled underneath.
+// Coordinates in pillow-top fractions, then centred on the pillow like the first case.
+const PROS = "Said no to the extra project. Ate lunch in the sun. Someone said my idea was good, and it was.";
+const CONS = "Felt guilty for saying no. Coffee down the white shirt. Hit reply all. Still haven\u2019t decided about the job.";
+const SCALE = (()=>{
+  const d = {
+    beam: [[.216,.086],[.830,.069]], post: [.520,.086,.606],
+    dome: [.376,.676,.606,.723],                      // x0, x1, top, base
+    pans: [ { t:[.202,.236,.086], b:[.112,.333,.670], text:PROS, label:'PROS', ly:.739 },
+            { t:[.811,.846,.069], b:[.723,.945,.657], text:CONS, label:'CONS', ly:.724 } ],
+  };
+  // centre the drawing, labels included, on the same box as the bubbles
+  const x0 = .112, x1 = .945, y0 = .069, y1 = .775, BX = [.076,.936], BY = [.135,.862];
+  const dx = (BX[0] + BX[1] - x0 - x1)/2, dy = (BY[0] + BY[1] - y0 - y1)/2;
+  d.beam = d.beam.map(([x, y])=>[x + dx, y + dy]); d.post = [d.post[0] + dx, d.post[1] + dy, d.post[2] + dy];
+  d.dome = [d.dome[0] + dx, d.dome[1] + dx, d.dome[2] + dy, d.dome[3] + dy];
+  for (const p of d.pans){ p.t = [p.t[0] + dx, p.t[1] + dx, p.t[2] + dy]; p.b = [p.b[0] + dx, p.b[1] + dx, p.b[2] + dy]; p.ly += dy; p.cx = (p.b[0] + p.b[1])/2; }
+  return d;
+})();
+
+// satin-filled shape: grey floats across it and a slightly darker raised edge, like the dark bubbles
+function satinShape(x, path, box){
+  const [bx, by, bw, bh] = box;
+  x.save(); path(); x.fillStyle = '#7d7d7d'; x.fill(); x.clip();
+  x.strokeStyle = 'rgba(255,255,255,.06)'; x.lineWidth = 2;
+  for (let s = -bh; s < bw + bh; s += 6){ x.beginPath(); x.moveTo(bx + s, by); x.lineTo(bx + s - bh*.6, by + bh); x.stroke(); }
+  x.restore(); path(); x.strokeStyle = '#6b6b6b'; x.lineWidth = 6; x.stroke();
+}
+
+function paintScales(x, { PW, PH, FONT }){
+  const S = SCALE, X = (f)=>f*PW, Y = (f)=>f*PH;
+  // beam and post: narrow satin bars
+  const bar = (ax, ay, bx, by, w)=>{ const n = Math.hypot(bx - ax, by - ay), ox = -(by - ay)/n*w/2, oy = (bx - ax)/n*w/2;
+    satinShape(x, ()=>{ x.beginPath(); x.moveTo(ax + ox, ay + oy); x.lineTo(bx + ox, by + oy); x.lineTo(bx - ox, by - oy); x.lineTo(ax - ox, ay - oy); x.closePath(); },
+      [Math.min(ax, bx) - w, Math.min(ay, by) - w, Math.abs(bx - ax) + 2*w, Math.abs(by - ay) + 2*w]); };
+  const [[b0x, b0y], [b1x, b1y]] = S.beam;
+  bar(X(b0x - .02), Y(b0y), X(b1x + .02), Y(b1y), 12);
+  const beamY = (fx)=>b0y + (b1y - b0y)*(fx - b0x)/(b1x - b0x);
+  bar(X(S.post[0]), Y(beamY(S.post[0])), X(S.post[0]), Y(S.post[2]), 10);
+  // domed base: a flat-bottomed half ellipse
+  const [d0, d1, dt, db] = S.dome, dcx = X((d0 + d1)/2), drx = X((d1 - d0)/2);
+  satinShape(x, ()=>{ x.beginPath(); x.moveTo(X(d0), Y(db)); x.bezierCurveTo(X(d0 + .02), Y(dt + .01), X(d0 + .1), Y(dt), dcx, Y(dt));
+    x.bezierCurveTo(X(d1 - .1), Y(dt), X(d1 - .02), Y(dt + .01), X(d1), Y(db)); x.closePath(); }, [dcx - drx, Y(dt), drx*2, Y(db - dt)]);
+  // the two pans, with the day's lines flowed to fit the taper, and the labels in black thread
+  for (const p of S.pans){
+    const [tl, tr, ty] = p.t, [bl, br, by] = p.b;
+    satinShape(x, ()=>{ x.beginPath(); x.moveTo(X(tl), Y(ty)); x.lineTo(X(tr), Y(ty)); x.lineTo(X(br), Y(by)); x.lineTo(X(bl), Y(by)); x.closePath(); },
+      [X(bl), Y(ty), X(br - bl), Y(by - ty)]);
+    const widthAt = (py)=>{ const k = (py/PH - ty)/(by - ty); return X((br - bl)*k + (tr - tl)*(1 - k)); };
+    const words = p.text.split(' '); let lines = null, size = 54;
+    for (; size > 26 && !lines; size -= 2){
+      x.font = `${size}px ${FONT}`; const lh = size*1.18, bottom = Y(by) - size*.9;
+      // flow upward from the bottom so the paragraph sits in the wide end, as in the artwork
+      for (let n = 1; n < 30 && !lines; n++){
+        const out = []; let i = 0, ok = true;
+        for (let k = 0; k < n && i < words.length; k++){
+          const py = bottom - (n - 1 - k)*lh, room = widthAt(py - lh*.45) - size*.9;
+          if (py - lh*.6 < Y(ty) + size){ ok = false; break; }
+          let line = words[i]; if (x.measureText(line).width > room){ ok = false; break; } i++;
+          while (i < words.length && x.measureText(line + ' ' + words[i]).width <= room) line += ' ' + words[i++];
+          out.push([line, py]); }
+        if (ok && i === words.length) lines = out;
+      }
+      if (lines) break;
+    }
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const [t, py] of lines || []){
+      x.fillStyle = 'rgba(0,0,0,.25)'; x.fillText(t, X(p.cx) + 1, py + 2);
+      x.fillStyle = '#f7f7f7'; x.fillText(t, X(p.cx), py); }
+    x.font = `104px ${FONT}`;
+    x.fillStyle = 'rgba(0,0,0,.15)'; x.fillText(p.label, X(p.cx) + 1, Y(p.ly) + 3);
+    x.fillStyle = '#1e1e1e'; x.fillText(p.label, X(p.cx), Y(p.ly));
+  }
 }
