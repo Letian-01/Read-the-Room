@@ -103,7 +103,7 @@ cam.position.set(...V.front[0]); ctr.target.set(...V.front[1]);
 // ---------- render modes: retro = draw small, then band, dither and grain ----------
 let lofi = false, LINES = 400;
 const rt = new T.WebGLRenderTarget(4,4,{magFilter:T.NearestFilter,minFilter:T.NearestFilter});
-const post = new T.ShaderMaterial({ transparent:true, uniforms:{ tD:{value:rt.texture}, uT:{value:0}, uOn:{value:1}, uBg:{value:new T.Vector4(1,1,1,1)}, uRes:{value:new T.Vector2(4,4)} },
+const post = new T.ShaderMaterial({ transparent:true, uniforms:{ tD:{value:rt.texture}, uT:{value:0}, uOn:{value:1}, uBg:{value:new T.Vector4(0,0,0,0)}, uRes:{value:new T.Vector2(4,4)} },
   vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
   fragmentShader:`uniform sampler2D tD; uniform float uT, uOn; uniform vec4 uBg; uniform vec2 uRes; varying vec2 vUv;
     float bay(vec2 p){ int x=int(mod(p.x,4.)), y=int(mod(p.y,4.)); int i=x+y*4;

@@ -4,21 +4,32 @@ import { useEffect, useState } from "react";
 import Blind from "./Blind";
 import Coaster from "./Coaster";
 import ModeSwitch from "./ModeSwitch";
+import Doormat from "./Doormat";
+import TermsMat from "./TermsMat";
+import Shop from "./Shop";
 
 const TABS = [
-  { id: "blind", label: "Read Between the Lines" },
-  { id: "coaster", label: "Meter Coaster" },
-  { id: "switch", label: "Mode Switch" },
+  { id: "blind", label: "Read Between the Blinds", kind: "Window blind", line: "Slatted blind, two printed faces" },
+  { id: "coaster", label: "Meter Coaster", kind: "Bar coaster", line: "Coaster with a tip meter" },
+  { id: "switch", label: "Mode Switch", kind: "Switch plate", line: "Light switch cover, light / dark" },
+  { id: "doormat", label: "CAPTCHA Doormat", kind: "Doormat", line: "Plush mat with a text CAPTCHA" },
+  { id: "terms", label: "Terms and Conditions Doormat", kind: "Doormat", line: "Plush mat with terms and conditions" },
 ] as const;
-type Tab = (typeof TABS)[number]["id"];
+// "shop" is the home page; the product tabs open from its cards
+type Tab = "shop" | (typeof TABS)[number]["id"];
 
 const fromHash = (): Tab => {
   const h = window.location.hash.slice(1);
-  return h === "coaster" || h === "switch" ? h : "blind";
+  return TABS.some((t) => t.id === h) ? (h as Tab) : "shop";
 };
 
+// On the shop page every product scene keeps rendering off screen (its
+// loop pauses only while hidden), and the shop cards copy those live frames.
+const shown = (tab: Tab, id: Tab) => tab === id || tab === "shop";
+const stage = (tab: Tab, id: Tab) => (tab === "shop" ? "prod offstage" : "prod");
+
 export default function Products() {
-  const [tab, setTab] = useState<Tab>("blind");
+  const [tab, setTab] = useState<Tab>("shop");
 
   useEffect(() => {
     const show = () => setTab(fromHash());
@@ -28,30 +39,32 @@ export default function Products() {
   }, []);
 
   // canvases in a hidden tab have no size; nudge them to re-measure
+  // and start each page at the top
   useEffect(() => {
     window.dispatchEvent(new Event("resize"));
+    window.scrollTo(0, 0);
   }, [tab]);
+
 
   return (
     <>
-      <nav className="tabs" aria-label="Products">
-        <div>
-          <b>Products</b>
-          {TABS.map((t) => (
-            <a key={t.id} href={`#${t.id}`} data-p={t.id} aria-current={tab === t.id ? "page" : undefined}>
-              {t.label}
-            </a>
-          ))}
-        </div>
-      </nav>
-      <div className="prod" id="p-blind" hidden={tab !== "blind"}>
+      <div id="p-shop" hidden={tab !== "shop"}>
+        <Shop items={TABS} active={tab === "shop"} />
+      </div>
+      <div className={stage(tab, "blind")} id="p-blind" hidden={!shown(tab, "blind")}>
         <Blind />
       </div>
-      <div className="prod" id="p-coaster" hidden={tab !== "coaster"}>
+      <div className={stage(tab, "coaster")} id="p-coaster" hidden={!shown(tab, "coaster")}>
         <Coaster />
       </div>
-      <div className="prod" id="p-switch" hidden={tab !== "switch"}>
+      <div className={stage(tab, "switch")} id="p-switch" hidden={!shown(tab, "switch")}>
         <ModeSwitch />
+      </div>
+      <div className={stage(tab, "doormat")} id="p-doormat" hidden={!shown(tab, "doormat")}>
+        <Doormat />
+      </div>
+      <div className={stage(tab, "terms")} id="p-terms" hidden={!shown(tab, "terms")}>
+        <TermsMat />
       </div>
     </>
   );

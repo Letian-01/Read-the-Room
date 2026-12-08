@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import { useThree } from "./useThree";
+import { Eyebrow, Frame, Spec } from "./Sheet";
 import { initBlind } from "@/lib/scenes/blind";
 
 // Markup is static: the scene script owns this DOM after mount, so the
@@ -11,12 +12,15 @@ function Blind() {
   return (
     <>
       <header>
-        <h1>Read Between the Lines</h1>
+        <a className="back" href="#shop">All objects</a>
+        <Eyebrow n="01" kind="Window blind" />
+        <h1>Read Between the Blinds</h1>
         <p>A slatted blind with a different paragraph printed on each face. Tilt it one way and it tells one story. Tilt it the other way and it says the opposite.</p>
+        <Spec rows={[["Type", "Slatted blind"], ["Faces", "2, printed"], ["Tilt", "\u00b180\u00b0"], ["Reading", "A up / B down"]]} />
       </header>
 
       <section className="stage">
-        <div className="view" id="blind-view"><div className="load" id="blind-load">Loading model...</div><span className="hint">Drag to turn, scroll to zoom</span></div>
+        <div className="view" id="blind-view"><div className="load" id="blind-load">Loading model...</div><span className="hint">Drag to turn, scroll to zoom</span><Frame fig="01" name="Blind" /></div>
       </section>
 
       <section className="ctrl">
