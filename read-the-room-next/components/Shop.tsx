@@ -17,7 +17,6 @@ function toggleTheme() {
 }
 
 // crop tighter on the smaller objects so each fills its card
-// (relative to the card's inner 88%; the canvas itself now fills the card so turning models keep their corners)
 const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12 };
 
 export type ShopItem = { id: string; label: string; kind: string; line: string };
