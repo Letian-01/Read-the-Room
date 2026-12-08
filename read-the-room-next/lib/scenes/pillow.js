@@ -165,7 +165,7 @@ const puff = (u, v)=>Math.pow(Math.max(0, 1 - Math.abs(u)**3.2), .55) * Math.pow
 // a few loose folds, stronger near the edges where the case gathers
 const fold = (u, v)=>{ const e = Math.max(Math.abs(u), Math.abs(v))**2;
   return (.05*Math.sin(u*9.1 + v*3.3) + .04*Math.sin(v*11.7 - u*5.2) + .03*Math.sin(u*21 + v*13)) * (.25 + e); };
-const DENT = { x:.3, z:1.2, r:2.4, depth:.45 };   // where the head sinks in, in world units
+const DENT = { x:-.2, z:.3, r:2.4, depth:.45 };   // where the head sinks in, in world units
 let dent = 0;   // 0..1, eased in while someone is sleeping on it
 function side(sign){
   const g = new T.PlaneGeometry(2, 2, NU, NV), p = g.attributes.position, uv = g.attributes.uv;
@@ -240,7 +240,7 @@ const INK = new T.MeshLambertMaterial({ color: 0x050505, flatShading: true, side
 // so from above the profile lies over the bubbles as in pic 3
 const sleeper = new T.Mesh(bustGeo(1), INK); sleeper.name = 'Sleeper'; scene.add(sleeper);
 { const m = new T.Matrix4().makeBasis(new T.Vector3(0,-1,0), new T.Vector3(0,0,-1), new T.Vector3(1,0,0)); sleeper.quaternion.setFromRotationMatrix(m); }
-const LIE_Y = 3.62; sleeper.position.set(.4, LIE_Y, 7.4);
+const LIE_Y = 3.62; sleeper.position.set(-.1, LIE_Y, 6.5);
 
 // ---------- show modes ----------
 let mode = 'pillow', drop = null;
