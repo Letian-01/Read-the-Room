@@ -41,36 +41,68 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const blue = css.getPropertyValue("--c-blue").trim() || "#3a69a3";
   const F = (w: number, px: number) => `${w} ${px}px 'TWK Burns', Helvetica, Arial, sans-serif`;
 
-  const W = 900, M = 64, lineH = 116;
+  // laid out at 900 wide and drawn at 3x, so the saved PNG stays sharp when zoomed or printed
+  const W = 900, M = 64, lineH = 132, TH = 108, S = 3;
   const name = [ship.first, ship.last].filter(Boolean).join(" ");
   const place = [ship.city, ship.region].filter(Boolean).join(", ");
   const specs = name || place ? 5 : 4;
   // header 394, items, spec rows, the closing lines and a bottom margin
   const H = 394 + rows.length * lineH + specs * 58 + 98 + 72;
   const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
+  c.width = W * S;
+  c.height = H * S;
   const x = c.getContext("2d")!;
+  x.scale(S, S);
+  x.imageSmoothingQuality = "high";
   x.fillStyle = paper;
   x.fillRect(0, 0, W, H);
   // tag grid
   x.strokeStyle = "rgba(51,51,51,.09)";
-  x.lineWidth = 1;
-  for (let i = 0; i <= W; i += 45) { x.beginPath(); x.moveTo(i + 0.5, 0); x.lineTo(i + 0.5, H); x.stroke(); }
-  for (let j = 0; j <= H; j += 45) { x.beginPath(); x.moveTo(0, j + 0.5); x.lineTo(W, j + 0.5); x.stroke(); }
+  x.lineWidth = 0.6;
+  for (let i = 0; i <= W; i += 45) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
+  for (let j = 0; j <= H; j += 45) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
 
   const rule = (y: number, w = 1) => { x.fillStyle = ink; x.fillRect(M, y, W - 2 * M, w); };
-  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink) => {
+  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, left = M) => {
     x.font = F(w, px);
     x.fillStyle = col;
     x.textAlign = align;
-    x.fillText(s, align === "right" ? W - M : M, y);
+    x.fillText(s, align === "right" ? W - M : left, y);
+  };
+  const load = async (src: string) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode().catch(() => {});
+    return img.naturalWidth ? img : null;
+  };
+  // each product's picture, on its tag colour and grid as in the shop
+  const thumbs = await Promise.all(rows.map((r) => load(`/thumbs/${r.item.id}.webp`)));
+  const TAG: Record<string, [string, string]> = { BED: ["--c-ink", "--c-paper"], LIV: ["--c-blue", "--c-paper"], ENT: ["--c-sky", "--c-paper"], OBJ: ["--c-grey", "--c-ink"], KIT: ["--c-paper", "--c-blue"] };
+  const thumb = (img: HTMLImageElement | null, no: string, tx: number, ty: number) => {
+    const [bg, line] = TAG[no.split("-")[1] ?? ""] ?? TAG.LIV;
+    x.fillStyle = css.getPropertyValue(bg).trim() || blue;
+    x.fillRect(tx, ty, TH, TH);
+    x.save();
+    x.globalAlpha = 0.32;
+    x.strokeStyle = css.getPropertyValue(line).trim() || paper;
+    x.lineWidth = 0.6;
+    for (let k = 0; k <= TH; k += TH / 8) {
+      x.beginPath(); x.moveTo(tx + k, ty); x.lineTo(tx + k, ty + TH); x.stroke();
+      x.beginPath(); x.moveTo(tx, ty + k); x.lineTo(tx + TH, ty + k); x.stroke();
+    }
+    x.restore();
+    if (img) x.drawImage(img, tx + TH * 0.06, ty + TH * 0.06, TH * 0.88, TH * 0.88);
   };
 
   // logo, then the title block
   const svg = document.querySelector(".shop-logo svg");
   if (svg) {
-    const src = new XMLSerializer().serializeToString(svg).replace(/currentColor/g, ink);
+    // rasterise the logo large so it stays crisp at 3x
+    const big = svg.cloneNode(true) as SVGSVGElement;
+    const vb = (big.getAttribute("viewBox") ?? "0 0 300 120").split(/[\s,]+/).map(Number);
+    big.setAttribute("width", "1800");
+    big.setAttribute("height", String(Math.round((1800 * vb[3]) / vb[2])));
+    const src = new XMLSerializer().serializeToString(big).replace(/currentColor/g, ink);
     const img = new Image();
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src.includes("xmlns=") ? src : src.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
     await img.decode().catch(() => {});
@@ -93,12 +125,14 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   text("ITEM", 12, y, 90);
   text("QTY", 12, y, 90, "right");
   y += 16;
-  rows.forEach(({ item, qty }) => {
+  rows.forEach(({ item, qty }, i) => {
     rule(y);
-    text(item.label.toUpperCase(), 30, y + 46, 40);
-    text(item.kind, 17, y + 74, 45);
-    text(item.no, 13, y + 96, 70, "left", blue);
-    text(pad(qty), 30, y + 46, 40, "right");
+    thumb(thumbs[i], item.no, M, y + 12);
+    const tx = M + TH + 24;
+    text(item.label.toUpperCase(), 30, y + 50, 40, "left", ink, tx);
+    text(item.kind, 17, y + 78, 45, "left", ink, tx);
+    text(item.no, 13, y + 102, 70, "left", blue, tx);
+    text(pad(qty), 30, y + 50, 40, "right");
     y += lineH;
   });
   rule(y, 2);
