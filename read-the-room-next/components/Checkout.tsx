@@ -5,6 +5,7 @@
 // Nothing typed here leaves the browser.
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import QRCode from "qrcode";
 import { cart, useCart } from "./cartStore";
 import type { CartItem } from "./Cart";
 
@@ -41,13 +42,14 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const blue = css.getPropertyValue("--c-blue").trim() || "#3a69a3";
   const F = (w: number, px: number) => `${w} ${px}px 'TWK Burns', Helvetica, Arial, sans-serif`;
 
-  // laid out at 900 wide and drawn at 3x, so the saved PNG stays sharp when zoomed or printed
-  const W = 900, M = 64, lineH = 132, TH = 108, S = 3;
+  // laid out on a 32px grid (28 cells wide, the same cell as the cart and checkout panels) and drawn at 3x,
+  // so the saved PNG stays sharp when zoomed or printed. Rules sit on grid lines and text baselines stand on them.
+  const G = 32, W = 28 * G, M = 2 * G, lineH = 5 * G, TH = 3 * G, S = 3;
   const name = [ship.first, ship.last].filter(Boolean).join(" ");
   const place = [ship.city, ship.region].filter(Boolean).join(", ");
   const specs = name || place ? 5 : 4;
-  // header 394, items, spec rows, the closing lines and a bottom margin
-  const H = 394 + rows.length * lineH + specs * 58 + 98 + 72;
+  // header 12 cells, items 5 cells each, spec rows 2 cells each, the closing lines and a bottom margin 5 cells
+  const H = 12 * G + rows.length * lineH + specs * 2 * G + 5 * G;
   const c = document.createElement("canvas");
   c.width = W * S;
   c.height = H * S;
@@ -59,15 +61,16 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   // tag grid
   x.strokeStyle = "rgba(51,51,51,.09)";
   x.lineWidth = 0.6;
-  for (let i = 0; i <= W; i += 45) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
-  for (let j = 0; j <= H; j += 45) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
+  for (let i = 0; i <= W; i += G) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
+  for (let j = 0; j <= H; j += G) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
 
   const rule = (y: number, w = 1) => { x.fillStyle = ink; x.fillRect(M, y, W - 2 * M, w); };
-  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, left = M) => {
+  // `at` is the left edge for left-aligned text and the right edge for right-aligned text
+  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, at = align === "right" ? W - M : M) => {
     x.font = F(w, px);
     x.fillStyle = col;
     x.textAlign = align;
-    x.fillText(s, align === "right" ? W - M : left, y);
+    x.fillText(s, at, y);
   };
   const load = async (src: string) => {
     const img = new Image();
@@ -94,6 +97,24 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     if (img) x.drawImage(img, tx + TH * 0.06, ty + TH * 0.06, TH * 0.88, TH * 0.88);
   };
 
+  // a QR code per item, linking back to its product tab: ink modules on a paper square, 3 cells like the picture.
+  // Modules snap to whole device pixels at the 3x export so they stay crisp and scannable.
+  const qr = (id: string, qx: number, qy: number) => {
+    const code = QRCode.create(`${location.origin}${location.pathname}#${id}`, { errorCorrectionLevel: "M" });
+    const n = code.modules.size, quiet = 2;
+    const cell = Math.floor((TH * S) / (n + 2 * quiet)) / S;
+    const off = (TH - cell * n) / 2;
+    x.fillStyle = paper;
+    x.fillRect(qx, qy, TH, TH);
+    x.strokeStyle = ink;
+    x.lineWidth = 1;
+    x.strokeRect(qx + 0.5, qy + 0.5, TH - 1, TH - 1);
+    x.fillStyle = ink;
+    for (let r = 0; r < n; r++)
+      for (let k = 0; k < n; k++)
+        if (code.modules.get(r, k)) x.fillRect(qx + off + k * cell, qy + off + r * cell, cell, cell);
+  };
+
   // logo, then the title block
   const svg = document.querySelector(".shop-logo svg");
   if (svg) {
@@ -106,42 +127,48 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     const img = new Image();
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src.includes("xmlns=") ? src : src.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
     await img.decode().catch(() => {});
-    if (img.width) { const h = 84; x.drawImage(img, M, 56, (img.width / img.height) * h, h); }
+    // three cells tall, from the second line
+    if (img.width) { const h = 3 * G; x.drawImage(img, M, 2 * G, (img.width / img.height) * h, h); }
   }
   const now = new Date();
   const no = `RTR-RCT-${now.getFullYear() % 100}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-  text("RECEIPT", 13, 80, 90, "right");
-  text(no, 13, 102, 55, "right");
-  text(now.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }).toUpperCase(), 13, 124, 55, "right");
+  // one line each, standing on the logo's three rows
+  text("RECEIPT", 13, 3 * G, 90, "right");
+  text(no, 13, 4 * G, 55, "right");
+  text(now.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }).toUpperCase(), 13, 5 * G, 55, "right");
 
-  let y = 196;
+  let y = 6 * G;
   rule(y, 2);
-  text("RECEIPT", 96, y + 96, 30);
-  y += 136;
+  text("RECEIPT", 96, y + 3 * G, 30);
+  y += 4 * G;
   rule(y, 2);
 
-  // items
-  y += 30;
+  // items: column heads on the next line, then 5-cell rows with a 3-cell picture one cell in.
+  // The QR column is the last 3 cells; quantity right-aligns one cell to its left.
+  const qrX = W - M - TH, qtyR = qrX - G;
+  y += G;
   text("ITEM", 12, y, 90);
-  text("QTY", 12, y, 90, "right");
-  y += 16;
+  text("QTY", 12, y, 90, "right", ink, qtyR);
+  text("SCAN", 12, y, 90, "right");
+  y += G;
   rows.forEach(({ item, qty }, i) => {
     rule(y);
-    thumb(thumbs[i], item.no, M, y + 12);
-    const tx = M + TH + 24;
-    text(item.label.toUpperCase(), 30, y + 50, 40, "left", ink, tx);
-    text(item.kind, 17, y + 78, 45, "left", ink, tx);
-    text(item.no, 13, y + 102, 70, "left", blue, tx);
-    text(pad(qty), 30, y + 50, 40, "right");
+    thumb(thumbs[i], item.no, M, y + G);
+    const tx = M + TH + G;
+    text(item.label.toUpperCase(), 30, y + 2 * G, 40, "left", ink, tx);
+    text(item.kind, 17, y + 3 * G, 45, "left", ink, tx);
+    text(item.no, 13, y + 4 * G, 70, "left", blue, tx);
+    text(pad(qty), 30, y + 2 * G, 40, "right", ink, qtyR);
+    qr(item.id, qrX, y + G);
     y += lineH;
   });
   rule(y, 2);
 
-  // totals, as spec rows
+  // totals, as 2-cell spec rows: label and value stand on the middle line
   const spec = (k: string, v: string) => {
-    text(k, 12, y + 24, 90);
-    text(v, 22, y + 46, 35, "right");
-    y += 58;
+    text(k, 12, y + G, 90);
+    text(v, 22, y + G, 35, "right");
+    y += 2 * G;
     rule(y);
   };
   spec("OBJECTS", pad(rows.length));
@@ -150,9 +177,9 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   if (name || place) spec("SHIP TO", [name, place].filter(Boolean).join(" / ").toUpperCase());
   spec("PAID", "NOTHING");
 
-  y += 64;
+  y += 2 * G;
   text("You really didn’t need this.", 26, y, 40);
-  text("But you kept the receipt.", 26, y + 34, 40, "left", blue);
+  text("But you kept the receipt.", 26, y + G, 40, "left", blue);
 
   const a = document.createElement("a");
   a.download = `read-the-room-receipt-${no.slice(8)}.png`;

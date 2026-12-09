@@ -182,6 +182,9 @@ ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
 const sb = document.getElementById(key + '-spin');
 sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
+// back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{ if (tween) tween.s = -1e9; });
+
 return { ROOT, repaint: paintTop, press, scene, model, cam, ctr, renderer, go, V, size, draw, setSpin:(v)=>{spin=v;ctr.autoRotate=v;} };
 }
 

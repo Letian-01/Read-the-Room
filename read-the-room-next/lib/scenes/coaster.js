@@ -223,6 +223,14 @@ gb.addEventListener('click',()=>{ glass.visible = !glass.visible; press(gb, glas
 const sb = document.getElementById('coaster-spin');
 sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
+// back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{
+  coins.splice(0).forEach(c=>meter.remove(c.m)); paid = 0; clunk = 0; meter.rotation.z = 0;
+  if (coinBtn) coinBtn.textContent = 'Insert coin';
+  glass.visible = true; press(gb, true);
+  if (tween) tween.s = -1e9;
+});
+
 // hooks for offline export
 window.__coaster = { scene, model, cam, ctr, renderer, glass, go, V, size, draw, rt, post, SNAP, setLines:(n)=>{LINES=n;}, setSpin:(v)=>{spin=v;ctr.autoRotate=v;}, insertCoin };
 

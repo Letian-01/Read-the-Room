@@ -104,12 +104,15 @@ const DOWN = 52, UP = -52, deg = Math.PI/180;
 let mode = 'light', ang = UP, goal = UP;
 const rootEl = document.documentElement;
 function setMode(m){
-  mode = m; goal = m === 'dark' ? DOWN : UP;
-  ROOT_MODE(m);
+  mode = m; ROOT_MODE(m); look(m);
+  ROOT.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m === m));
+}
+// how the model looks (lever, room light, glow), apart from the site theme
+function look(m){
+  goal = m === 'dark' ? DOWN : UP;
   view.classList.toggle('dark', m === 'dark');
   hemi.intensity = m === 'dark' ? .03 : .78; sun.intensity = m === 'dark' ? .012 : .42; rim.intensity = m === 'dark' ? .01 : .2;
   glowGoal = m === 'dark' ? 1 : 0;
-  ROOT.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m === m));
 }
 function ROOT_MODE(m){ rootEl.setAttribute('data-theme', m); }
 lev.rotation.x = ang*deg;
@@ -156,6 +159,14 @@ ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
 const sbtn = document.getElementById('switch-spin');
 ctr.autoRotateSpeed = 1.4; ctr.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; sbtn.setAttribute('aria-pressed', ctr.autoRotate);
 sbtn.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn.setAttribute('aria-pressed', ctr.autoRotate); });
+// after every tab change (see RESET_EVENT in useThree), with no easing: the shop card always shows
+// the default light-mode switch, and its own page shows the switch as the site theme stands.
+// The site theme itself is left alone.
+window.addEventListener('rtr-reset', (e)=>{
+  const m = e.detail?.shop ? 'light' : mode; look(m);
+  ang = goal; lev.rotation.x = ang*deg; setGlow(glowGoal);
+  if (tween) tween.s = -1e9;
+});
 window.__switch = { scene, model, cam, ctr, renderer, draw, V, go, size, setMode, setGlow, setSpin:(v)=>{ctr.autoRotate=v;}, setAngle:(a)=>{ ang = goal = a; lev.rotation.x = a*deg; }, hemi, sun };
 
 }

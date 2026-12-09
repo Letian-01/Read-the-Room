@@ -153,6 +153,11 @@ ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
 const sbtn = document.getElementById('blind-spin');
 ctr.autoRotateSpeed = 1.4; ctr.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; sbtn.setAttribute('aria-pressed', ctr.autoRotate);
 sbtn.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn.setAttribute('aria-pressed', ctr.autoRotate); });
+// back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{
+  flip = false; press(fb, false); tilt = target = 80; applyTilt(80); range.value = 80; markTilt(80);
+  if (tween) tween.s = -1e9;
+});
 window.__blind = { scene, model, cam, ctr, renderer, draw, rt, post, SNAP, V, go, size,
   setSpin:(v)=>{ctr.autoRotate=v;}, setTilt:(t)=>{ tilt = target = t; applyTilt(t); } };
 
