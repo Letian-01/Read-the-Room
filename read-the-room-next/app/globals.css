@@ -236,6 +236,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .card[href="#switch"],#p-switch .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#doormat"],#p-doormat .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#terms"],#p-terms .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
+.card[href="#mailbox"],#p-mailbox .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#umbrella"],#p-umbrella .view{--tag:var(--c-grey);--tag-fg:var(--c-paper);--tag-rule:var(--c-ink)}
 #p-switch .view.dark{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card,.view{--tag-line:color-mix(in srgb,var(--tag-rule) 32%,transparent)}
