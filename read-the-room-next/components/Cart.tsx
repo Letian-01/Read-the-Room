@@ -154,9 +154,9 @@ export function CartPanel({ items }: { items: readonly CartItem[] }) {
             <button type="button" onClick={() => cart.clear()} disabled={!count}>
               Clear cart
             </button>
-            <button type="button" className="cart-keep" onClick={() => cart.open(false)}>
-              Keep browsing
-            </button>
+            <a className={count ? "cart-keep" : "cart-keep off"} href="#checkout" aria-disabled={!count} onClick={(e) => (count ? cart.open(false) : e.preventDefault())}>
+              Checkout
+            </a>
           </div>
         </footer>
       </aside>

@@ -12,6 +12,7 @@ import Mailbox from "./Mailbox";
 import Umbrella from "./Umbrella";
 import Shop from "./Shop";
 import { AddToCart, CartPanel } from "./Cart";
+import Checkout from "./Checkout";
 
 const TABS = [
   { id: "blind", no: "RTR-BED-02", label: "Read Between the Blinds", kind: "Window blind", line: "Slatted blind, two printed faces" },
@@ -25,11 +26,11 @@ const TABS = [
   { id: "umbrella", no: "RTR-OBJ-03", label: "Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
 ] as const;
 // "shop" is the home page; the product tabs open from its cards
-type Tab = "shop" | (typeof TABS)[number]["id"];
+type Tab = "shop" | "checkout" | (typeof TABS)[number]["id"];
 
 const fromHash = (): Tab => {
   const h = window.location.hash.slice(1);
-  return TABS.some((t) => t.id === h) ? (h as Tab) : "shop";
+  return h === "checkout" || TABS.some((t) => t.id === h) ? (h as Tab) : "shop";
 };
 
 // On the shop page every product scene keeps rendering off screen (its
@@ -59,6 +60,9 @@ export default function Products() {
     <>
       <div id="p-shop" hidden={tab !== "shop"}>
         <Shop items={TABS} active={tab === "shop"} />
+      </div>
+      <div id="p-checkout" hidden={tab !== "checkout"}>
+        <Checkout items={TABS} active={tab === "checkout"} />
       </div>
       <div className={stage(tab, "blind")} id="p-blind" hidden={!shown(tab, "blind")}>
         <Blind />
