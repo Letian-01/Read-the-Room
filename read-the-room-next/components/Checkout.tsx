@@ -5,6 +5,7 @@
 // Nothing typed here leaves the browser.
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import QRCode from "qrcode";
 import { cart, useCart } from "./cartStore";
 import type { CartItem } from "./Cart";
 
@@ -64,11 +65,12 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   for (let j = 0; j <= H; j += G) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
 
   const rule = (y: number, w = 1) => { x.fillStyle = ink; x.fillRect(M, y, W - 2 * M, w); };
-  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, left = M) => {
+  // `at` is the left edge for left-aligned text and the right edge for right-aligned text
+  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, at = align === "right" ? W - M : M) => {
     x.font = F(w, px);
     x.fillStyle = col;
     x.textAlign = align;
-    x.fillText(s, align === "right" ? W - M : left, y);
+    x.fillText(s, at, y);
   };
   const load = async (src: string) => {
     const img = new Image();
@@ -93,6 +95,24 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     }
     x.restore();
     if (img) x.drawImage(img, tx + TH * 0.06, ty + TH * 0.06, TH * 0.88, TH * 0.88);
+  };
+
+  // a QR code per item, linking back to its product tab: ink modules on a paper square, 3 cells like the picture.
+  // Modules snap to whole device pixels at the 3x export so they stay crisp and scannable.
+  const qr = (id: string, qx: number, qy: number) => {
+    const code = QRCode.create(`${location.origin}${location.pathname}#${id}`, { errorCorrectionLevel: "M" });
+    const n = code.modules.size, quiet = 2;
+    const cell = Math.floor((TH * S) / (n + 2 * quiet)) / S;
+    const off = (TH - cell * n) / 2;
+    x.fillStyle = paper;
+    x.fillRect(qx, qy, TH, TH);
+    x.strokeStyle = ink;
+    x.lineWidth = 1;
+    x.strokeRect(qx + 0.5, qy + 0.5, TH - 1, TH - 1);
+    x.fillStyle = ink;
+    for (let r = 0; r < n; r++)
+      for (let k = 0; k < n; k++)
+        if (code.modules.get(r, k)) x.fillRect(qx + off + k * cell, qy + off + r * cell, cell, cell);
   };
 
   // logo, then the title block
@@ -123,10 +143,13 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   y += 4 * G;
   rule(y, 2);
 
-  // items: column heads on the next line, then 5-cell rows with a 3-cell picture one cell in
+  // items: column heads on the next line, then 5-cell rows with a 3-cell picture one cell in.
+  // The QR column is the last 3 cells; quantity right-aligns one cell to its left.
+  const qrX = W - M - TH, qtyR = qrX - G;
   y += G;
   text("ITEM", 12, y, 90);
-  text("QTY", 12, y, 90, "right");
+  text("QTY", 12, y, 90, "right", ink, qtyR);
+  text("SCAN", 12, y, 90, "right");
   y += G;
   rows.forEach(({ item, qty }, i) => {
     rule(y);
@@ -135,7 +158,8 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     text(item.label.toUpperCase(), 30, y + 2 * G, 40, "left", ink, tx);
     text(item.kind, 17, y + 3 * G, 45, "left", ink, tx);
     text(item.no, 13, y + 4 * G, 70, "left", blue, tx);
-    text(pad(qty), 30, y + 2 * G, 40, "right");
+    text(pad(qty), 30, y + 2 * G, 40, "right", ink, qtyR);
+    qr(item.id, qrX, y + G);
     y += lineH;
   });
   rule(y, 2);
