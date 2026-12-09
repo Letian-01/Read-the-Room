@@ -45,8 +45,8 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .finally(()=>document.getElementById('mailbox-load')?.remove());
 
 // ---------- materials: matte and unlit; the light and shade are painted on in pixels (see lowpoly.js) ----------
-// pixels 1/10 inch across; the painted light falls off from the roof down to the foot of the post
-const G = { cell: .1, mid: 38, grad: .018 };
+// pixels 1/13 inch across; the painted light falls off from the roof down to the foot of the post
+const G = { cell: 1/13, mid: 38, grad: .018 };
 const STEEL2 = matte(T, 0x262626, G, { name: 'BlackTrim' });
 // the box, post and bracket are light grey painted steel (the user's call); the flag hub and pin stay black
 const GREY = matte(T, 0xd2d2cf, G, { name: 'GreySteel' });
