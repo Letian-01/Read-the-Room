@@ -172,8 +172,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .shop-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:12px 0;border-top:2px solid var(--rule);border-bottom:1px solid var(--hair);font:55 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .shop-bar b{font-weight:90;margin:0 6px 0 0}
 .shop-bar span + span b{margin-left:18px}
-.shop-grid{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--hair);border-left:1px solid var(--hair)}
-.shop-grid li{border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.shop-grid{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.1vw,16px)}
 .card{display:flex;flex-direction:column;height:100%;padding:16px;color:var(--ink);text-decoration:none}
 .card:focus-visible{outline:2px solid var(--blue);outline-offset:-4px}
 .card-top{display:flex;justify-content:space-between;font:55 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
@@ -264,3 +263,229 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .view .dim span,.view .tblock,.view.dark .dim span,.view.dark .tblock{background:var(--tag)}
 .view .tblock{border-color:var(--tag-rule)}
 .view .tblock div{border-color:var(--tag-rule)}
+
+/* ---------- cart: shop-bar button, Add to cart on product pages, overlay drawn like a product tag ---------- */
+.cart-btn{display:inline-flex;align-items:center;gap:10px;min-height:0;margin:0;padding:5px 10px 5px 12px;border:1px solid var(--rule);font:90 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.cart-btn span{font-weight:55}
+.cart-btn:hover{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+
+.prod > .buy{grid-column:1;order:1;align-self:end;padding:20px 32px 28px 0}
+.prod > .texts{order:2}
+.buy-add{display:block;width:100%;min-height:58px;margin:0;background:var(--blue);border-color:var(--blue);color:var(--on-blue);font:40 21px var(--sans);letter-spacing:.01em;text-transform:uppercase}
+.buy-add:hover,.buy-add[aria-pressed=true]:hover{color:var(--on-blue);box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 4px var(--on-blue)}
+.buy-view{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:38px;margin:-1px 0 0;padding:0 12px;font:90 11px var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.buy-view span + span{font-weight:55}
+
+html.cart-on body{overflow:hidden}
+.cart-layer{position:fixed;inset:0;z-index:50;pointer-events:none}
+.cart-layer[data-open]{pointer-events:auto}
+.cart-scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--c-ink) 45%,transparent);opacity:0;transition:opacity .3s}
+.cart-layer[data-open] .cart-scrim{opacity:1}
+.cart{position:absolute;top:0;right:0;bottom:0;width:min(460px,100%);display:flex;flex-direction:column;overflow:auto;padding:26px 28px 24px;
+  background-color:var(--paper);color:var(--ink);border-left:2px solid var(--rule);transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.7,.2,1),background-color .45s;
+  background-image:linear-gradient(color-mix(in srgb,var(--hair) 16%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--hair) 16%,transparent) 1px,transparent 1px);background-size:46px 46px;background-position:-1px -1px}
+.cart-layer[data-open] .cart{transform:none}
+.cart-close{order:-1;align-self:flex-start;min-height:0;margin:0 0 18px;padding:0;border:0;background:none;font:90 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.cart-close::before{content:"\2190\00a0"}
+.cart-close:hover{background:none;color:var(--blue)}
+.cart-head{display:flex;flex-direction:column}
+.cart h2{margin:0 0 22px;font:35 clamp(48px,5vw,68px)/.92 var(--sans);letter-spacing:-.02em;text-transform:uppercase}
+.cart-empty{margin:0;padding:18px 0;border-top:2px solid var(--rule);font:40 15px/1.4 var(--sans);max-width:30ch}
+.cart-list{list-style:none;margin:0;padding:0;border-top:2px solid var(--rule)}
+.cart-list li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--hair)}
+.cart-thumb{position:relative;display:block;aspect-ratio:1;align-self:start;background-color:var(--tag);--tag-line:color-mix(in srgb,var(--tag-rule) 32%,transparent);
+  background-image:linear-gradient(var(--tag-line) 1px,transparent 1px),linear-gradient(90deg,var(--tag-line) 1px,transparent 1px);background-size:12px 12px;background-position:-1px -1px}
+.cart-thumb img{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain}
+.cart-thumb:focus-visible{outline-offset:2px}
+.cart-line strong{display:block;font:35 20px/1.05 var(--sans);letter-spacing:-.01em;text-transform:uppercase}
+.cart-line small{display:block;margin-top:3px;font:40 13px/1.3 var(--sans)}
+.cart .spec{margin:10px 0 12px;background:var(--paper)}
+.cart .spec dd{padding-top:4px;font-size:15px}
+.cart-qty{display:flex;align-items:center}
+.cart-qty button{min-height:32px;min-width:32px;padding:0 8px;font-size:15px}
+.cart-qty output{display:inline-block;min-width:42px;height:32px;margin:0 -1px -1px 0;border:1px solid var(--rule);font:55 13px/30px var(--sans);text-align:center}
+.cart-qty .cart-remove{margin:0 0 0 auto;min-height:0;min-width:0;padding:0;border:0;background:none;font:90 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.cart-qty .cart-remove:hover{background:none;color:var(--blue)}
+.cart-foot{margin-top:auto;padding-top:22px}
+.cart-foot .spec{margin:0 0 14px}
+.cart-actions{display:grid;grid-template-columns:1fr 1fr}
+.cart-actions button{min-height:50px;font:55 14px var(--sans);text-transform:uppercase;letter-spacing:.04em}
+.cart-actions button:disabled{opacity:.4;cursor:default;color:var(--ink);border-color:var(--rule)}
+.cart-actions .cart-keep{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+@media (max-width:960px){.prod > .buy{padding-right:0}}
+
+/* ---------- shop categories: one per room, colour coded like the product tags ---------- */
+.shop-bar{align-items:center}
+.cats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px}
+.cats b{margin-right:10px}
+.cats button{display:inline-flex;align-items:center;gap:7px;min-height:0;margin:0;padding:5px 9px;border:1px solid transparent;background:none;font:55 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.cats button i{width:11px;height:11px;flex:none;background:var(--sw);box-shadow:inset 0 0 0 1px var(--sw-rule,transparent)}
+.cats button:hover:not(:disabled){background:none;border-color:var(--rule);color:var(--ink)}
+.cats button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.cats button[aria-pressed=true]:hover{background:var(--ink);color:var(--paper)}
+.cats button[aria-pressed=true] i{box-shadow:inset 0 0 0 1px var(--paper)}
+.cats button:disabled{opacity:.35;cursor:default}
+.cats [data-room=KIT]{--sw:var(--c-paper);--sw-rule:var(--c-blue)}
+.cats [data-room=BED]{--sw:var(--c-ink);--sw-rule:color-mix(in srgb,var(--c-paper) 30%,transparent)}
+.cats [data-room=LIV]{--sw:var(--c-blue)}
+.cats [data-room=ENT]{--sw:var(--c-sky)}
+.cats [data-room=OBJ]{--sw:var(--c-grey)}
+.shop-grid li[hidden]{display:none}
+
+/* ---------- checkout: shipping form left, cart summary right (drawn like a tag), and the note ---------- */
+.cart-actions a{display:flex;align-items:center;justify-content:center;min-height:50px;margin:0 -1px -1px 0;border:1px solid var(--blue);background:var(--blue);color:var(--on-blue);font:55 14px var(--sans);text-transform:uppercase;letter-spacing:.04em;text-decoration:none}
+.cart-actions a:hover{box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 4px var(--on-blue)}
+.cart-actions a.off{opacity:.4;cursor:default;box-shadow:none}
+
+.co{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.9fr);max-width:1560px;margin:0 auto;padding:0 var(--pad);min-height:100vh}
+.co-main{padding:28px clamp(24px,4vw,72px) 72px 0}
+.co-title{margin:6px 0 34px;padding-bottom:18px;border-bottom:2px solid var(--rule);font:30 clamp(64px,9vw,140px)/.86 var(--sans);letter-spacing:-.03em}
+.co-form section{padding:0 0 34px}
+.co-form h2{display:flex;align-items:baseline;gap:14px;margin:0 0 18px;font:35 clamp(24px,2.2vw,32px)/1 var(--sans);letter-spacing:-.01em;text-transform:uppercase}
+.co-form h2 span{font:25 clamp(24px,2.2vw,32px)/1 var(--sans);color:var(--blue)}
+.co-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+.fld{display:block;position:relative;padding-top:16px}
+.fld span{position:absolute;left:0;top:30px;font:40 15px var(--sans);color:var(--mute);pointer-events:none;transition:top .15s,font-size .15s,color .15s}
+.fld input{display:block;width:100%;height:44px;padding:12px 0 4px;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:transparent;color:var(--ink);font:40 16px var(--sans);outline:0}
+.fld input:focus{border-bottom:2px solid var(--blue)}
+.fld:focus-within span,.fld:has(input:not(:placeholder-shown)) span{top:8px;font:90 9.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.fld:has(input:user-invalid) input{border-bottom-color:var(--blue);border-bottom-style:dashed}
+.co-opts{border-top:1px solid var(--rule)}
+.co-opt{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--rule);cursor:pointer;font:40 15px var(--sans)}
+.co-opt input{appearance:none;width:14px;height:14px;margin:0;border:1px solid var(--rule);border-radius:50%;display:grid;place-items:center}
+.co-opt input:checked{border-color:var(--blue);background:radial-gradient(var(--blue) 0 3.5px,transparent 4px)}
+.co-opt b{font-weight:55;text-transform:uppercase;letter-spacing:.04em;font-size:14px}
+.co-opt span{font:40 13px var(--sans);color:var(--mute)}
+.co-next{display:flex;align-items:center;justify-content:space-between;gap:24px;border-top:1px solid var(--hair);padding-top:22px!important}
+.co-next h2{margin:0;color:var(--mute)}
+.co-pay{min-height:58px;min-width:min(320px,100%);margin:0;background:var(--blue);border-color:var(--blue);color:var(--on-blue);font:40 19px var(--sans);text-transform:uppercase;letter-spacing:.01em}
+.co-pay:hover{color:var(--on-blue);box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 4px var(--on-blue)}
+.co-pay:disabled{opacity:.4;cursor:default;box-shadow:none}
+
+.co-side{position:sticky;top:0;align-self:start;min-height:100vh;padding:28px 0 40px clamp(24px,3vw,48px);border-left:2px solid var(--rule);
+  background-image:linear-gradient(color-mix(in srgb,var(--hair) 16%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--hair) 16%,transparent) 1px,transparent 1px);background-size:46px 46px;background-position:-1px -1px}
+.co-side h2{margin:0 0 22px;font:35 clamp(32px,3vw,46px)/1 var(--sans);letter-spacing:-.02em;text-transform:uppercase}
+.co-side .cart-list li{grid-template-columns:88px minmax(0,1fr)}
+.co-side .spec{margin:10px 0 0;background:var(--paper)}
+.co-side .spec dd{padding-top:4px;font-size:15px}
+.co-side .co-total{margin-top:22px}
+.co-side .co-total dd{font-size:19px}
+.co-side .cart-empty a{color:var(--blue)}
+
+.co-note{max-width:min(620px,calc(100vw - 32px));width:100%;padding:0;border:2px solid var(--rule);background:var(--paper);color:var(--ink)}
+.co-note::backdrop{background:color-mix(in srgb,var(--c-ink) 55%,transparent)}
+.co-note[open]{animation:co-in .3s cubic-bezier(.2,.7,.2,1)}
+@keyframes co-in{from{opacity:0;transform:translateY(12px)}}
+.co-note-in{padding:44px 40px 36px;
+  background-image:linear-gradient(color-mix(in srgb,var(--hair) 16%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--hair) 16%,transparent) 1px,transparent 1px);background-size:46px 46px;background-position:-1px -1px}
+.co-note h2{margin:0 0 14px;padding-bottom:18px;border-bottom:2px solid var(--rule);font:30 clamp(38px,5vw,60px)/.95 var(--sans);letter-spacing:-.025em;text-transform:uppercase}
+.co-note p{margin:0 0 30px;font:40 19px/1.3 var(--sans);color:var(--blue)}
+.co-note-act{display:grid;grid-template-columns:1fr 1fr}
+.co-note-act button{min-height:54px;font:55 14px var(--sans);text-transform:uppercase;letter-spacing:.04em}
+.co-note-act .co-save{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+.co-note-act .co-save:hover{color:var(--on-blue);box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 4px var(--on-blue)}
+
+@media (max-width:900px){
+  .co{grid-template-columns:1fr}
+  .co-main{padding-right:0}
+  .co-side{position:static;min-height:0;border-left:0;border-top:2px solid var(--rule);padding-left:0}
+  .co-fields{grid-template-columns:1fr}
+  .co-next{flex-direction:column;align-items:stretch}
+}
+
+/* ---------- grid system: the background grid is the layout grid ----------
+   Only where a grid is drawn as a background: shop cards, the product stage, the cart, the checkout summary and the note.
+   --u is one grid cell. Rules, boxes and buttons sit on grid lines; text either hangs its cap height from a line
+   or stands its baseline on one. Font sizes are unchanged; line heights are whole cells.
+   TWK Burns metrics (ascent .96, descent .24, cap .72): in a line box of height L the baseline is L/2 + .36em from the top,
+   so `top:calc(L/2 - .36em)` stands the baseline on the box bottom and `top:calc(.36em - L/2)` hangs the cap from the box top.
+   Two line conventions: on the tags (card, stage) a line covers [k·u - 1px, k·u]; on the paper panels it covers [k·u, k·u + 1px]. */
+
+/* shop card: 13 to 21 columns depending on card width, cell ~25px */
+.card{--cols:13;--u:calc(100cqi / var(--cols));padding:0 var(--u) var(--u);background-size:var(--u) var(--u);background-position:-1px -1px}
+@container (min-width:380px){.card{--cols:15}}
+@container (min-width:450px){.card{--cols:18}}
+@container (min-width:540px){.card{--cols:21}}
+.card-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:0;align-items:end;margin:0;padding:var(--u) 0 calc(var(--u) - 1px)}
+.card-foot > span:first-child{align-self:start}
+.card-foot strong{line-height:var(--u);position:relative;top:calc(.36em - var(--u) / 2)}
+.card-foot small{margin:0;line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+.card-go{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:calc(3 * var(--u) + 1px);height:calc(var(--u) + 1px);padding:0;line-height:1;white-space:nowrap}
+.card-img{margin:0}
+
+/* product stage: 14 to 40 columns depending on its width, cell ~25 to 35px; height a whole number of cells */
+.view{--cols:14;--u:calc(100cqi / var(--cols));background-size:var(--u) var(--u);background-position:-1px -1px;
+  height:round(down,clamp(480px,calc(100vh - var(--nav) - 48px),900px),var(--u))}
+@container (min-width:480px){.view{--cols:20}}
+@container (min-width:700px){.view{--cols:28}}
+@container (min-width:900px){.view{--cols:34}}
+@container (min-width:1150px){.view{--cols:40}}
+/* crop marks hang from the first line in from each edge */
+.cm.tl{left:calc(var(--u) - 1px);top:calc(var(--u) - 1px)}
+.cm.tr{right:var(--u);top:calc(var(--u) - 1px)}
+.cm.bl{left:calc(var(--u) - 1px);bottom:var(--u)}
+.cm.br{right:var(--u);bottom:var(--u)}
+/* dimension lines run along that first line, ticks on the second */
+.dx{left:calc(2 * var(--u) - 1px);right:calc(2 * var(--u));top:calc(var(--u) - 7px)}
+.dy{top:calc(2 * var(--u) - 1px);bottom:calc(2 * var(--u));left:calc(var(--u) - 7px)}
+/* title block: 8 + 3 + 3 cells wide, 2 cells tall, two cells in from the corner */
+.tblock{right:calc(2 * var(--u));bottom:calc(2 * var(--u));box-sizing:border-box;height:calc(2 * var(--u) + 1px);
+  grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u)) calc(3 * var(--u))}
+.tblock div{box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.tblock dd{overflow:hidden;text-overflow:ellipsis}
+/* on a narrow stage the title block drops its third cell and tightens its padding;
+   on the narrowest it moves out to the crop-mark corner so it still clears the vertical dimension line */
+@container (max-width:699px){
+  .frame .tblock{grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u))}
+  .frame .tblock div{padding-left:8px;padding-right:8px}
+  .frame .tblock div:nth-child(3){display:none}
+  .hint{--tb:11}
+}
+@container (max-width:479px){.frame .tblock{right:var(--u);bottom:var(--u)}}
+/* hint stands on the same line as the title block, starting where the dimension line starts, one cell clear of it */
+.hint{left:calc(2 * var(--u));right:calc((var(--tb,14) + 3) * var(--u));bottom:calc(2 * var(--u));line-height:calc(var(--u) / 2);transform:translateY(calc(var(--u) / 4 - .36em))}
+@media (max-width:960px){
+  .view{height:round(down,min(105vw,580px),var(--u))}
+  .tblock{grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u))}
+}
+
+/* cart, checkout summary and note: a fixed 32px cell */
+.cart,.co-side,.co-note{--u:32px}
+.cart,.co-side,.co-note-in{background-size:var(--u) var(--u);background-position:0 0}
+.cart{width:min(calc(14 * var(--u) + 2px),100%);padding:0 var(--u) calc(var(--u) + mod(100dvh,var(--u)))}
+.cart :is(.cart-head,.cart-list,.cart-empty,.cart-foot){width:round(down,100%,2 * var(--u))}
+.co-side > *{width:round(down,100%,var(--u))}
+.co-side > .spec{width:calc(round(down,100%,var(--u)) + 1px)}
+.cart-close{display:block;height:var(--u);margin:0 0 var(--u);line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+/* eyebrow: two cells, figure stands on the first line, rule on the second */
+:is(.cart,.co-side) .eyebrow{height:calc(2 * var(--u));margin:0 0 -1px;padding:0;align-items:flex-start;box-sizing:content-box}
+:is(.cart,.co-side) .eyebrow span{line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+.cart h2{margin:0 0 var(--u);line-height:calc(2 * var(--u));position:relative;top:calc(var(--u) - .36em)}
+.co-side{padding:var(--u) 0 calc(2 * var(--u)) var(--u)}
+.co-side h2{margin:0 0 var(--u);line-height:calc(2 * var(--u));position:relative;top:calc(var(--u) - .36em)}
+/* item rows: 3-cell thumb, text from the 4th line; name hangs from the row's first line, kind stands on the next, spec one cell below */
+:is(.cart,.co-side) .cart-list > li:first-child{margin-top:-2px}
+:is(.cart,.co-side) .cart-list li{grid-template-columns:calc(3 * var(--u)) minmax(0,1fr);gap:0 var(--u);padding:var(--u) 0;margin-bottom:-1px}
+.cart-thumb{width:calc(3 * var(--u))}
+:is(.cart,.co-side) .cart-line strong{line-height:var(--u);position:relative;top:calc(.36em - var(--u) / 2)}
+:is(.cart,.co-side) .cart-line small{margin:calc(-1 * var(--u)) 0 0;line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+/* spec tables: one cell per row, heavy rule on top */
+:is(.cart,.co-side) .spec{margin:0 -1px -1px 0;border:1px solid var(--rule);border-top:0}
+:is(.cart,.co-side) .cart-line .spec{margin-top:var(--u)}
+:is(.cart,.co-side) .spec div{box-sizing:border-box;height:var(--u);padding:4px 10px 0 6px;border:0;border-top:1px solid var(--hair);align-items:start}
+:is(.cart,.co-side) .spec div:first-child{border-top:2px solid var(--rule)}
+:is(.cart,.co-side) .spec dd{align-self:end;padding:0 0 6px;line-height:1}
+.co-side .co-total{margin:var(--u) -1px -1px 0}
+.cart-qty button,.cart-qty output{box-sizing:border-box;min-width:0;width:calc(var(--u) + 1px);height:calc(var(--u) + 1px);min-height:0;padding:0}
+.cart-qty output{line-height:calc(var(--u) - 2px)}
+.cart-qty .cart-remove{width:auto;height:var(--u)}
+.cart-empty{padding:calc(var(--u) - 2px) 0 var(--u);line-height:var(--u)}
+.cart-foot{padding-top:var(--u)}
+.cart-foot .spec{margin:0 -1px calc(var(--u) - 1px) 0}
+.cart-actions :is(button,a){box-sizing:border-box;min-height:0;height:calc(2 * var(--u) + 1px)}
+/* note: 20 cells wide, padded one cell so the two buttons get 9 cells each; heading lines two cells */
+.co-note{max-width:none;width:calc(min(20 * var(--u),round(down,100vw - 36px,2 * var(--u))) + 4px)}
+.co-note-in{padding:var(--u)}
+.co-note h2{margin:0 0 -2px;padding:calc(var(--u) - .36em) 0 .36em;line-height:calc(2 * var(--u))}
+.co-note p{margin:0 0 var(--u);line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+.co-note-act button{box-sizing:border-box;min-height:0;height:calc(2 * var(--u) + 1px)}

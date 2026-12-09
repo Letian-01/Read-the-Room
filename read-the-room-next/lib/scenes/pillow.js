@@ -5,11 +5,14 @@
 // Show modes: the pillow alone (default), and Sleep on it: a black low-poly bust lofted
 // from the profile silhouette of pic 2, lying on the pillow so from above the profile
 // sits over the bubbles like pic 3.
-// Crisp geometry at full resolution; only the embroidery texture is pixelated.
+// Low-poly and low-res like the blind: a coarse mesh in matte, unlit materials, with all the light
+// and shade painted on as coloured pixels on the same grid as the pixelated embroidery.
 
 // Shared by both pillowcases: the pillow, the sleeper and the page wiring are the same;
 // each case supplies only its embroidery (design paints it in big-canvas pixels).
 //   key: id prefix; the page provides #p-<key>, #<key>-view, #<key>-load, #<key>-spin
+import { pixelMat } from './lowpoly';
+
 export function initPillow(T) { createPillow(T, 'pillow'); }
 export function initScalePillow(T) { createPillow(T, 'scales', paintScales); }
 
@@ -54,7 +57,7 @@ const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFil
 function shrink(big, small){ const x = small.getContext('2d'); x.imageSmoothingQuality = 'high'; x.clearRect(0,0,small.width,small.height); x.drawImage(big, 0, 0, small.width, small.height); }
 
 const W = 13, D = 8;                       // pillow footprint, world units
-const PW = 2080, PH = 1280, SW = 728, SH = 448;   // big paint canvas and the texel-size print
+const PW = 2080, PH = 1280, SW = 520, SH = 320;   // big paint canvas and the texel-size print
 const big = canvas(PW, PH), small = canvas(SW, SH);
 const topMap = nearest(new T.CanvasTexture(small));
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
@@ -158,15 +161,10 @@ renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xf
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(30, 1, .1, 300);
-scene.add(new T.HemisphereLight(0xffffff, 0xa9a4b8, .5));
-const sun = new T.DirectionalLight(0xfff4e0, 1.0); sun.position.set(-9, 9, 7); scene.add(sun);
-const rim = new T.DirectionalLight(0xdfe8ff, .25); rim.position.set(9, 5, -10); scene.add(rim);
-// soft bounce from below, so the underside of the pillow reads as the same white cotton when turned over
-const under = new T.DirectionalLight(0xffffff, .55); under.position.set(4, -12, 6); scene.add(under);
 
 // ---------- pillow: two quilted surfaces pinched together at a seam ----------
 // u, v run -1..1 across the footprint; the puff falls to zero at the seam, so the corners pinch into ears.
-const NU = 64, NV = 40, H = 1.5, HB = .55, SEAM = .62;
+const NU = 18, NV = 11, H = 1.5, HB = .55, SEAM = .62;
 const puff = (u, v)=>Math.pow(Math.max(0, 1 - Math.abs(u)**3.2), .55) * Math.pow(Math.max(0, 1 - Math.abs(v)**2.6), .6);
 // a few loose folds, stronger near the edges where the case gathers
 const fold = (u, v)=>{ const e = Math.max(Math.abs(u), Math.abs(v))**2;
@@ -198,8 +196,8 @@ function shape(){
 }
 shape();
 const pillow = new T.Group(); pillow.name = 'Pillow'; scene.add(pillow);
-const TOP = new T.MeshLambertMaterial({ map: topMap, side: T.DoubleSide, name:'Embroidery' });
-const BOT = new T.MeshLambertMaterial({ map: paintTop(true), side: T.DoubleSide, name:'Cotton' });
+const TOP = pixelMat(T, { map: topMap, tex: [SW, SH], side: T.DoubleSide, name:'Embroidery' });
+const BOT = pixelMat(T, { map: paintTop(true), tex: [SW, SH], side: T.DoubleSide, name:'Cotton' });
 const topMesh = new T.Mesh(topGeo, TOP); topMesh.name = 'PillowTop'; pillow.add(topMesh);
 pillow.add(new T.Mesh(botGeo, BOT));
 pillow.rotation.y = -.04;
@@ -222,7 +220,7 @@ function bustGeo(twist){
   // below the traced edge the chest rounds off like a carved bust, so no flat cut shows when it lies down
   const ys = []; for (let y = 80; y < 886; y += y < 140 ? 6 : y < 600 ? 14 : 22) ys.push(y);
   for (let k = 0; k < 6; k++) ys.push(886 + END*Math.sin(k/6*Math.PI/2));
-  const R = 20, pos = [], idx = [], AX = (420 - 450)*S;
+  const R = 12, pos = [], idx = [], AX = (420 - 450)*S;
   const put = (x, y, z)=>{ // x, z in world units about the image's x = 450; y in image pixels
     const k = Math.min(1, Math.max(0, (720 - y)/170)), f = -twist * Math.PI/2 * k*k*(3 - 2*k);
     const dx = x - AX; pos.push(AX + dx*Math.cos(f) + z*Math.sin(f), (886 - y)*S, -dx*Math.sin(f) + z*Math.cos(f)); };
@@ -243,7 +241,7 @@ function bustGeo(twist){
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const n = g.toNonIndexed(); n.computeVertexNormals(); return n;
 }
-const INK = new T.MeshLambertMaterial({ color: 0x050505, flatShading: true, side: T.DoubleSide, name:'Silhouette' });
+const INK = pixelMat(T, { color: 0x2a2a2a, cell: .06, lo: .5, hi: 1.1, side: T.DoubleSide, name:'Silhouette' });
 // asleep: on their back, shoulders flat, cheek in the dent and the face turned to the left,
 // so from above the profile lies over the bubbles as in pic 3
 const sleeper = new T.Mesh(bustGeo(1), INK); sleeper.name = 'Sleeper'; scene.add(sleeper);

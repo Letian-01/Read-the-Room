@@ -3,8 +3,11 @@
 // The container is its own object: a clear tub on four grey foam adhesive pads, so a thin gap shows
 // between it and the steel, with its own lid, blue gasket and four snap latches. Built in 3D, the
 // tub sits flat on the mailbox wall and turns with it, so the mockup's mismatched perspective is gone.
-// Crisp low-poly geometry at full resolution; only the small paper textures are pixelated.
+// Low-poly and low-res like the blind: few facets, and matte surfaces that ignore the scene light;
+// all the light and shade is painted on as coloured pixels, and the paper textures are pixelated.
 // Units are inches; the ground is y = 0. The door faces -x, the flag side faces +z.
+import { pixelMat, matte } from './lowpoly';
+
 export function initMailbox(T) {
 const ROOT = document.getElementById('p-mailbox');
 const view = document.getElementById('mailbox-view');
@@ -16,7 +19,7 @@ function shrink(big, small){ const x = small.getContext('2d'); x.imageSmoothingQ
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
 
 // the lid sticker: white label, "Unsubscribe" in black, reading left to right on the landscape lid
-const LBig = canvas(640, 256), LSmall = canvas(140, 56), labelMap = nearest(new T.CanvasTexture(LSmall));
+const LBig = canvas(640, 256), LSmall = canvas(100, 40), labelMap = nearest(new T.CanvasTexture(LSmall));
 function paintLabel(){
   const x = LBig.getContext('2d');
   x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 640, 256);
@@ -29,7 +32,7 @@ function paintLabel(){
   shrink(LBig, LSmall); labelMap.needsUpdate = true;
 }
 // the slip inside: a geocache-style log sheet, a heading bar and ruled lines
-const SBig = canvas(240, 320), SSmall = canvas(30, 40), slipMap = nearest(new T.CanvasTexture(SSmall));
+const SBig = canvas(240, 320), SSmall = canvas(18, 24), slipMap = nearest(new T.CanvasTexture(SSmall));
 { const x = SBig.getContext('2d');
   x.fillStyle = '#f1f0ea'; x.fillRect(0, 0, 240, 320);
   x.fillStyle = '#333333'; x.fillRect(24, 24, 150, 22);
@@ -41,20 +44,22 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .then(f=>{ document.fonts.add(f); paintLabel(); }).catch(()=>{})
   .finally(()=>document.getElementById('mailbox-load')?.remove());
 
-// ---------- materials ----------
-const STEEL = new T.MeshPhongMaterial({ color: 0x080808, specular: 0x5a5a5a, shininess: 34, flatShading: true, name: 'BlackSteel' });
-const STEEL2 = new T.MeshPhongMaterial({ color: 0x050505, specular: 0x404040, shininess: 30, flatShading: true, name: 'BlackTrim' });
-const RED = new T.MeshPhongMaterial({ color: 0xd8282a, specular: 0x552222, shininess: 26, flatShading: true, name: 'Flag' });
-const FOAM = new T.MeshLambertMaterial({ color: 0x8c8c8c, name: 'AdhesivePad' });
-const GASKET = new T.MeshLambertMaterial({ color: 0x3a69a3, name: 'Gasket' });
-const CLEAR = new T.MeshPhongMaterial({ color: 0xeef3f6, specular: 0xffffff, shininess: 90, transparent: true, opacity: .32,
-  side: T.DoubleSide, depthWrite: false, flatShading: true, name: 'ClearTub' });
-const FROST = new T.MeshPhongMaterial({ color: 0xf2f6f8, specular: 0xffffff, shininess: 70, transparent: true, opacity: .5,
-  side: T.DoubleSide, depthWrite: false, flatShading: true, name: 'ClearLid' });
-const LABEL = new T.MeshLambertMaterial({ map: labelMap, name: 'Label' });
-const SLIP = new T.MeshLambertMaterial({ map: slipMap, side: T.DoubleSide, name: 'LogSheet' });
-const WOOD = new T.MeshLambertMaterial({ color: 0xc9a77a, flatShading: true, name: 'Pencil' });
-const LEAD = new T.MeshLambertMaterial({ color: 0x333333, flatShading: true, name: 'Lead' });
+// ---------- materials: matte and unlit; the light and shade are painted on in pixels (see lowpoly.js) ----------
+// pixels 1/13 inch across; the painted light falls off from the roof down to the foot of the post
+const G = { cell: 1/13, mid: 38, grad: .018 };
+const STEEL2 = matte(T, 0x262626, G, { name: 'BlackTrim' });
+// the box, post and bracket are light grey painted steel (the user's call); the flag hub and pin stay black
+const GREY = matte(T, 0xd2d2cf, G, { name: 'GreySteel' });
+const GREY2 = matte(T, 0xb8b8b5, G, { name: 'GreyTrim' });
+const RED = matte(T, 0xd8282a, G, { name: 'Flag' });
+const FOAM = matte(T, 0x8c8c8c, G, { name: 'AdhesivePad' });
+const GASKET = matte(T, 0x3a69a3, G, { name: 'Gasket' });
+const CLEAR = pixelMat(T, { color: 0xeef3f6, ...G, transparent: true, opacity: .32, side: T.DoubleSide, depthWrite: false, name: 'ClearTub' });
+const FROST = pixelMat(T, { color: 0xf2f6f8, ...G, transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false, name: 'ClearLid' });
+const LABEL = pixelMat(T, { map: labelMap, tex: [LSmall.width, LSmall.height], lo: .8, levels: 4, name: 'Label' });
+const SLIP = pixelMat(T, { map: slipMap, tex: [SSmall.width, SSmall.height], lo: .75, levels: 4, side: T.DoubleSide, name: 'LogSheet' });
+const WOOD = matte(T, 0xc9a77a, .08, { name: 'Pencil' });
+const LEAD = matte(T, 0x333333, .08, { name: 'Lead' });
 
 // ---------- scene ----------
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -62,15 +67,12 @@ renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xf
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(30, 1, .5, 600);
-scene.add(new T.HemisphereLight(0xffffff, 0x8f8a9e, .6));
-const sun = new T.DirectionalLight(0xfff4e0, .95); sun.position.set(-8, 14, 10); scene.add(sun);
-const rim = new T.DirectionalLight(0xdfe8ff, .45); rim.position.set(10, 6, -9); scene.add(rim);
 const model = new T.Group(); model.name = 'NewMail'; scene.add(model);
 const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.name = name; return m; };
 
 // ---------- the mailbox: a steel tunnel, 17" long and 7" wide, flat sides and an arched roof ----------
 const L = 17, HW = 3.5, SIDE_H = 5.5, Y0 = 34;           // length, half width, height of the flat sides, floor height
-function tunnel(hw, sh, seg = 8){                          // the profile in (z, y), floor at y = 0
+function tunnel(hw, sh, seg = 5){                          // the profile in (z, y), floor at y = 0
   const s = new T.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, sh);
   for (let i = 1; i <= seg; i++){ const a = i/seg*Math.PI; s.lineTo(hw*Math.cos(a), sh + hw*Math.sin(a)); }
   s.closePath(); return s;
@@ -81,20 +83,20 @@ function alongX(shape, len){
   g.rotateY(Math.PI/2); return g;                          // shape x -> world -z (symmetric), extrusion -> world x
 }
 const box = new T.Group(); box.name = 'Mailbox'; box.position.y = Y0; model.add(box);
-const body = mesh(alongX(tunnel(HW, SIDE_H), L - .3), STEEL, 'Body'); body.position.x = -L/2 + .3; box.add(body);
+const body = mesh(alongX(tunnel(HW, SIDE_H), L - .3), GREY, 'Body'); body.position.x = -L/2 + .3; box.add(body);
 // rolled rear hem and the door: a slightly larger arch, its own seam showing against the body
-const hem = mesh(alongX(tunnel(HW + .08, SIDE_H + .04), .25), STEEL2, 'RearHem'); hem.position.set(L/2 - .25, -.04, 0); box.add(hem);
+const hem = mesh(alongX(tunnel(HW + .08, SIDE_H + .04), .25), GREY2, 'RearHem'); hem.position.set(L/2 - .25, -.04, 0); box.add(hem);
 const door = new T.Group(); door.name = 'Door'; door.position.set(-L/2 + .3, -.06, 0); box.add(door);
-door.add(mesh(alongX(tunnel(HW + .12, SIDE_H + .06), .2), STEEL, 'DoorPlate')); door.children[0].position.x = -.24;
+door.add(mesh(alongX(tunnel(HW + .12, SIDE_H + .06), .2), GREY, 'DoorPlate')); door.children[0].position.x = -.24;
 // raised arched panel pressed into the door, and the pull at the top
-const panel = mesh(alongX(tunnel(2.5, 3.6, 6), .08), STEEL, 'DoorPanel'); panel.position.set(-.31, 1.2, 0); door.add(panel);
-const pull = mesh(new T.BoxGeometry(.5, .45, 1.3), STEEL2, 'DoorPull'); pull.position.set(-.42, SIDE_H + HW - .25, 0); door.add(pull);
+const panel = mesh(alongX(tunnel(2.5, 3.6, 3), .08), GREY, 'DoorPanel'); panel.position.set(-.31, 1.2, 0); door.add(panel);
+const pull = mesh(new T.BoxGeometry(.5, .45, 1.3), GREY2, 'DoorPull'); pull.position.set(-.42, SIDE_H + HW - .25, 0); door.add(pull);
 // a stiffening rib pressed along each side, and the screws that hold the floor
 for (const sz of [1, -1]){
   // on the flag side the rib stops short of the cache, so the tub's pads sit on flat steel
   const r0 = -7, r1 = sz > 0 ? 3.7 : 7.8;
-  const rib = mesh(new T.BoxGeometry(r1 - r0, .22, .08), STEEL2, 'Rib'); rib.position.set((r0 + r1)/2, 1.25, sz*(HW + .03)); box.add(rib);
-  for (const sx of [-6.6, -2.2, 2.2, 6.6]){ const s = mesh(new T.CylinderGeometry(.13, .13, .08, 6), STEEL2, 'Screw'); s.rotation.x = Math.PI/2; s.position.set(sx, .45, sz*(HW + .03)); box.add(s); }
+  const rib = mesh(new T.BoxGeometry(r1 - r0, .22, .08), GREY2, 'Rib'); rib.position.set((r0 + r1)/2, 1.25, sz*(HW + .03)); box.add(rib);
+  for (const sx of [-6.6, -2.2, 2.2, 6.6]){ const s = mesh(new T.CylinderGeometry(.13, .13, .08, 4), GREY2, 'Screw'); s.rotation.x = Math.PI/2; s.position.set(sx, .45, sz*(HW + .03)); box.add(s); }
 }
 
 // ---------- the red flag high on the +z side, on the roof's shoulder: pivot near the door, the blade toward the rear ----------
@@ -103,20 +105,20 @@ const FLAG_Y = SIDE_H + 1.9, FLAG_TILT = Math.asin((FLAG_Y - SIDE_H)/HW);
 const flagMount = new T.Group(); flagMount.name = 'FlagMount'; flagMount.rotation.x = -FLAG_TILT;
 flagMount.position.set(-4.3, SIDE_H + (HW + .26)*Math.sin(FLAG_TILT), (HW + .26)*Math.cos(FLAG_TILT)); box.add(flagMount);
 const flag = new T.Group(); flag.name = 'Flag'; flagMount.add(flag);
-{ const hub = mesh(new T.CylinderGeometry(.42, .42, .3, 8), STEEL2, 'FlagHub'); hub.rotation.x = Math.PI/2; hub.position.z = -.12; flag.add(hub);
+{ const hub = mesh(new T.CylinderGeometry(.42, .42, .3, 6), STEEL2, 'FlagHub'); hub.rotation.x = Math.PI/2; hub.position.z = -.12; flag.add(hub);
   const arm = mesh(new T.BoxGeometry(7.4, .5, .12), RED, 'FlagArm'); arm.position.set(3.5, 0, 0); flag.add(arm);
   const blade = new T.Shape(); blade.moveTo(6.6, -.25); blade.lineTo(9.3, -.25); blade.lineTo(9.3, 1.1); blade.lineTo(7.0, 1.1); blade.lineTo(6.6, .5); blade.closePath();
   const bg = new T.ExtrudeGeometry(blade, { depth: .12, bevelEnabled: false }); bg.translate(0, 0, -.06);
   flag.add(mesh(bg, RED, 'FlagBlade'));
-  const pin = mesh(new T.CylinderGeometry(.12, .12, .2, 6), STEEL2, 'FlagPin'); pin.rotation.x = Math.PI/2; pin.position.z = .12; flag.add(pin); }
+  const pin = mesh(new T.CylinderGeometry(.12, .12, .2, 4), STEEL2, 'FlagPin'); pin.rotation.x = Math.PI/2; pin.position.z = .12; flag.add(pin); }
 
 // ---------- post and mounting bracket ----------
 // shortened by the user: the post stops just under the bracket, so its height follows the floor height Y0
 const POST = Y0 - 2.4;
-const post = mesh(new T.CylinderGeometry(1.3, 1.3, POST, 8), STEEL, 'Post'); post.position.y = POST/2; model.add(post);
-const sleeve = mesh(new T.CylinderGeometry(1.4, 1.4, .7, 8), STEEL2, 'PostJoint'); sleeve.position.y = POST*.43; model.add(sleeve);
-const collar = mesh(new T.CylinderGeometry(2.1, 1.42, 2.2, 8), STEEL2, 'Collar'); collar.position.y = Y0 - 1.35; model.add(collar);
-const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), STEEL2, 'Saddle'); saddle.position.y = Y0 - .15; model.add(saddle);
+const post = mesh(new T.CylinderGeometry(1.3, 1.3, POST, 6), GREY, 'Post'); post.position.y = POST/2; model.add(post);
+const sleeve = mesh(new T.CylinderGeometry(1.4, 1.4, .7, 6), GREY2, 'PostJoint'); sleeve.position.y = POST*.43; model.add(sleeve);
+const collar = mesh(new T.CylinderGeometry(2.1, 1.42, 2.2, 6), GREY2, 'Collar'); collar.position.y = Y0 - 1.35; model.add(collar);
+const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), GREY2, 'Saddle'); saddle.position.y = Y0 - .15; model.add(saddle);
 
 // ---------- the geocache: a clear snap-lid tub stuck to the side near the rear ----------
 // Its own group: origin on the tub's back face, x along the mailbox, y up, z out from the wall.
@@ -124,7 +126,7 @@ const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), STEEL2, 'Saddle'); saddle.p
 const CW = 7.0, CH = 4.0, CR = .5, DEPTH = 1.9, PAD = .2;
 const cache = new T.Group(); cache.name = 'UnsubscribeCache'; cache.position.set(.3, 3.85, HW + PAD); box.add(cache);
 // rounded rectangle outline, counter-clockwise
-function rr(w, h, r, seg = 3){ const p = [];
+function rr(w, h, r, seg = 1){ const p = [];
   for (const [cx, cy, a0] of [[w/2 - r, h/2 - r, 0], [-w/2 + r, h/2 - r, .5], [-w/2 + r, -h/2 + r, 1], [w/2 - r, -h/2 + r, 1.5]])
     for (let i = 0; i <= seg; i++){ const a = (a0 + i/seg*.5)*Math.PI; p.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); }
   return p; }
@@ -148,9 +150,9 @@ for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){
 // what's inside: a folded log sheet and a stub of pencil, as in any geocache
 const slip = mesh(new T.PlaneGeometry(2.2, 2.9), SLIP, 'LogSheet'); slip.position.set(-1.2, .2, .35); slip.rotation.set(-.08, .1, Math.PI/2 + .06); slip.renderOrder = 1; cache.add(slip);
 { const pencil = new T.Group(); pencil.name = 'Pencil'; pencil.position.set(1.7, -1.1, .55); pencil.rotation.set(0, .1, Math.PI/2 - .15); cache.add(pencil);
-  pencil.add(mesh(new T.CylinderGeometry(.13, .13, 1.6, 6), WOOD));
-  const tip = mesh(new T.ConeGeometry(.13, .4, 6), WOOD); tip.position.y = 1.0; pencil.add(tip);
-  const lead = mesh(new T.ConeGeometry(.05, .15, 6), LEAD); lead.position.y = 1.15; pencil.add(lead); }
+  pencil.add(mesh(new T.CylinderGeometry(.13, .13, 1.6, 5), WOOD));
+  const tip = mesh(new T.ConeGeometry(.13, .4, 5), WOOD); tip.position.y = 1.0; pencil.add(tip);
+  const lead = mesh(new T.ConeGeometry(.05, .15, 5), LEAD); lead.position.y = 1.15; pencil.add(lead); }
 
 // the lid: frosted plate, blue gasket, raised centre panel with the label, and a latch on each side
 const lid = new T.Group(); lid.name = 'Lid'; cache.add(lid);
@@ -200,7 +202,7 @@ function pose(){
   // first the four latches flip open, then the lid lifts off and tips aside
   const a = ease(Math.min(1, lidT/.45)), b = ease(Math.max(0, (lidT - .45)/.55));
   latches.forEach(h=>{ h.rotation.y = -a*1.9; });
-  lid.position.set(b*.6, 0, b*2.4); lid.rotation.set(0, -b*.55, b*.08);
+  lid.position.set(-b*.6, 0, b*2.4); lid.rotation.set(0, b*.55, -b*.08);   // swings out to the left
   // raised, the flag swings upright and stands plumb instead of leaning with the roof
   const f = ease(flagT); flag.rotation.z = f*Math.PI/2; flagMount.rotation.x = -FLAG_TILT*(1 - f);
 }

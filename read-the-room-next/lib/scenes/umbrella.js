@@ -3,8 +3,11 @@
 // The print lives only on the inside face of the canopy, so it shows only while the umbrella is
 // open; folded, the white outside wraps round it. The canopy is one parametric mesh of eight gores
 // that the open / close control morphs, with the runner and stretchers following along the shaft.
-// Crisp low-poly geometry at full resolution; only the forecast texture is pixelated.
+// Low-poly and low-res like the blind: few facets, and matte surfaces that ignore the scene light;
+// all the light and shade is painted on as coloured pixels, over a small pixelated forecast print.
 // Units are inches; the handle's lowest point is near y = 0 and the tip at y = 37.
+import { pixelMat, matte } from './lowpoly';
+
 export function initUmbrella(T) {
 const ROOT = document.getElementById('p-umbrella');
 const view = document.getElementById('umbrella-view');
@@ -13,7 +16,7 @@ const view = document.getElementById('umbrella-view');
 const canvas = (w, h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.encoding = T.sRGBEncoding; return t; };
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
-const S = 2048, PBig = canvas(S, S), PSmall = canvas(1024, 1024), printMap = nearest(new T.CanvasTexture(PSmall));
+const S = 2048, PBig = canvas(S, S), PSmall = canvas(768, 768), printMap = nearest(new T.CanvasTexture(PSmall));
 const GORES = 8, WEDGE = 2*Math.PI/GORES, TIP = S*.49;   // a rib tip sits TIP px from the print's centre
 
 const NAVY = '#1c2a3e', TILE = '#26374f', EDGE = '#3a4f6d', INK = '#f7f7f7', DIM = '#9fb3cc', SKY = '#6da0c6', SUN = '#f2c94c';
@@ -145,11 +148,14 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .finally(()=>document.getElementById('umbrella-load')?.remove());
 
 // ---------- materials ----------
-const CANVAS = new T.MeshPhongMaterial({ color: 0xeeeeec, specular: 0x222222, shininess: 12, flatShading: true, side: T.FrontSide, name: 'CanopyTop' });
-const PRINT = new T.MeshPhongMaterial({ map: printMap, specular: 0x111111, shininess: 8, flatShading: true, side: T.BackSide, name: 'CanopyPrint' });
-const METAL = new T.MeshPhongMaterial({ color: 0xb9bcc0, specular: 0xffffff, shininess: 70, flatShading: true, name: 'Shaft' });
-const RIB = new T.MeshPhongMaterial({ color: 0x4a4d52, specular: 0x888888, shininess: 50, flatShading: true, name: 'Rib' });
-const PLASTIC = new T.MeshPhongMaterial({ color: 0xf2f2f0, specular: 0x666666, shininess: 40, flatShading: true, name: 'WhitePlastic' });
+// matte and unlit: the light and shade are painted on in pixels (see lowpoly.js); the canopy's
+// pixels follow the forecast print's grid
+// (outside, a coarser grid of a third of the print's resolution, so the shading pixels read from a distance)
+const CANVAS = pixelMat(T, { color: 0xeeeeec, tex: [PSmall.width/3, PSmall.height/3], lo: .4, hi: .96, mid: 30, grad: .025, side: T.FrontSide, name: 'CanopyTop' });
+const PRINT = pixelMat(T, { map: printMap, tex: [PSmall.width, PSmall.height], lo: .7, side: T.BackSide, name: 'CanopyPrint' });
+const METAL = matte(T, 0xb9bcc0, { cell: .12, mid: 22, grad: .012 }, { name: 'Shaft' });
+const RIB = matte(T, 0x4a4d52, .12, { name: 'Rib' });
+const PLASTIC = matte(T, 0xf2f2f0, { cell: .12, lo: .4, hi: .96 }, { name: 'WhitePlastic' });
 
 // ---------- scene ----------
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -157,30 +163,27 @@ renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xf
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(30, 1, .5, 800);
-scene.add(new T.HemisphereLight(0xffffff, 0x9a96a6, .62));
-const sun1 = new T.DirectionalLight(0xfff4e0, .9); sun1.position.set(-10, 18, 12); scene.add(sun1);
-const fill = new T.DirectionalLight(0xdfe8ff, .5); fill.position.set(8, -10, -6); scene.add(fill);   // from below, so the print reads
 const model = new T.Group(); model.name = 'Umbrella'; scene.add(model);
 const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.name = name; return m; };
 
 // ---------- the frame: shaft, top notch and tip, J handle ----------
 const NOTCH = 34.6, R = 24, SHAFT0 = 7.6;               // rib hinge height, rib length, where the shaft meets the handle
-const shaft = mesh(new T.CylinderGeometry(.24, .24, NOTCH - SHAFT0, 8), METAL, 'Shaft'); shaft.position.y = (NOTCH + SHAFT0)/2; model.add(shaft);
-const notch = mesh(new T.CylinderGeometry(.62, .7, .9, 8), PLASTIC, 'TopNotch'); notch.position.y = NOTCH + .1; model.add(notch);
-const cap = mesh(new T.CylinderGeometry(.5, .62, .5, 8), PLASTIC, 'TopCap'); cap.position.y = NOTCH + .8; model.add(cap);
-const tip = mesh(new T.CylinderGeometry(.16, .24, 1.6, 6), PLASTIC, 'Ferrule'); tip.position.y = NOTCH + 1.85; model.add(tip);
-const collar = mesh(new T.CylinderGeometry(.42, .5, .8, 8), METAL, 'Collar'); collar.position.y = SHAFT0 + .1; model.add(collar);
+const shaft = mesh(new T.CylinderGeometry(.24, .24, NOTCH - SHAFT0, 5), METAL, 'Shaft'); shaft.position.y = (NOTCH + SHAFT0)/2; model.add(shaft);
+const notch = mesh(new T.CylinderGeometry(.62, .7, .9, 6), PLASTIC, 'TopNotch'); notch.position.y = NOTCH + .1; model.add(notch);
+const cap = mesh(new T.CylinderGeometry(.5, .62, .5, 6), PLASTIC, 'TopCap'); cap.position.y = NOTCH + .8; model.add(cap);
+const tip = mesh(new T.CylinderGeometry(.16, .24, 1.6, 4), PLASTIC, 'Ferrule'); tip.position.y = NOTCH + 1.85; model.add(tip);
+const collar = mesh(new T.CylinderGeometry(.42, .5, .8, 6), METAL, 'Collar'); collar.position.y = SHAFT0 + .1; model.add(collar);
 { // the J: straight grip down from the shaft, then the hook curling up to the right
   const p = [[0, SHAFT0], [0, 5.2], [0, 3.2], [.35, 1.6], [1.5, .55], [2.9, .55], [3.9, 1.5], [4.15, 2.8], [4.0, 3.6]];
   const curve = new T.CatmullRomCurve3(p.map(([x, y])=>new T.Vector3(x, y, 0)));
-  model.add(mesh(new T.TubeGeometry(curve, 18, .58, 8, false), PLASTIC, 'Handle'));
-  const end = mesh(new T.SphereGeometry(.58, 8, 6), PLASTIC, 'HandleEnd'); end.position.set(4.0, 3.6, 0); model.add(end);
+  model.add(mesh(new T.TubeGeometry(curve, 9, .58, 5, false), PLASTIC, 'Handle'));
+  const end = mesh(new T.SphereGeometry(.58, 5, 3), PLASTIC, 'HandleEnd'); end.position.set(4.0, 3.6, 0); model.add(end);
 }
-const runner = mesh(new T.CylinderGeometry(.48, .48, 2.2, 8), METAL, 'Runner'); model.add(runner);
+const runner = mesh(new T.CylinderGeometry(.48, .48, 2.2, 6), METAL, 'Runner'); model.add(runner);
 const spring = mesh(new T.BoxGeometry(.16, .9, .4), METAL, 'Catch'); model.add(spring);
 
 // ---------- the canopy: eight gores between the ribs, morphed by the open amount t ----------
-const NU = 7, NV = 4;                                   // facets along a rib and across a gore
+const NU = 5, NV = 2;                                   // facets along a rib and across a gore
 const STRETCH_AT = 8.6;                                 // where the stretcher meets the rib
 const rad = Math.PI/180;
 // angle of the rib from the downward shaft axis at fraction k along it: near flat at the notch, curving down to the tip
@@ -214,14 +217,14 @@ const top = mesh(canopyGeo, CANVAS, 'CanopyTop'), under = mesh(canopyGeo, PRINT,
 model.add(top, under);
 
 // ribs, stretchers and tips: unit cylinders laid between two points each frame
-const UNIT = new T.CylinderGeometry(1, 1, 1, 5); UNIT.translate(0, .5, 0);
+const UNIT = new T.CylinderGeometry(1, 1, 1, 3); UNIT.translate(0, .5, 0);
 const UP = new T.Vector3(0, 1, 0), tmp = new T.Vector3();
 function bar(m, p, q, r){ tmp.subVectors(q, p); const len = tmp.length(); m.position.copy(p); m.scale.set(r, len || 1e-4, r); m.quaternion.setFromUnitVectors(UP, tmp.normalize()); }
 const ribs = [], stretchers = [], tips = [];
 for (let g = 0; g < GORES; g++){
   const segs = []; for (let i = 0; i < 6; i++){ const m = mesh(UNIT, RIB, 'Rib'); model.add(m); segs.push(m); } ribs.push(segs);
   const st = mesh(UNIT, RIB, 'Stretcher'); model.add(st); stretchers.push(st);
-  const tp = mesh(new T.CylinderGeometry(.16, .24, .9, 6), PLASTIC, 'RibTip'); tp.geometry.translate(0, .45, 0); model.add(tp); tips.push(tp);
+  const tp = mesh(new T.CylinderGeometry(.16, .24, .9, 4), PLASTIC, 'RibTip'); tp.geometry.translate(0, .45, 0); model.add(tp); tips.push(tp);
 }
 
 // open: the stretcher length is fixed by the open pose, and the runner slides to keep it
@@ -259,6 +262,7 @@ function build(t){
     if (g === 0){ runner.position.y = ry; spring.position.set(.28, t > .9 ? ry - 1.9 : 16.2, 0); }
   }
   canopyGeo.attributes.position.needsUpdate = true;
+  canopyGeo.computeVertexNormals();                      // smooth across a gore, creased at the ribs: shades in pixel bands
   canopyGeo.computeBoundingSphere();
 }
 

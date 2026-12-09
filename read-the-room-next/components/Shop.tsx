@@ -1,8 +1,9 @@
 // Home page: the shop index. Each card links to its product tab by hash,
 // so Products' hashchange handler opens the matching tab.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
+import { CartButton } from "./Cart";
 import { OFFSTAGE_ZOOM } from "./useThree";
 
 // The logo flips light / dark. It goes through the Mode Switch's own buttons
@@ -19,10 +20,21 @@ function toggleTheme() {
 // crop tighter on the smaller objects so each fills its card
 const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86 };
 
-export type ShopItem = { id: string; label: string; kind: string; line: string };
+export type ShopItem = { id: string; no: string; label: string; kind: string; line: string };
+
+// the rooms, colour coded as on the product tags; the room code sits in each catalogue no. (RTR-BED-01)
+const ROOMS = [
+  { code: "KIT", label: "Kitchen" },
+  { code: "BED", label: "Bedroom" },
+  { code: "LIV", label: "Living room" },
+  { code: "ENT", label: "Entry" },
+  { code: "OBJ", label: "Object" },
+] as const;
+const room = (p: ShopItem) => p.no.split("-")[1];
 
 export default function Shop({ items, active }: { items: readonly ShopItem[]; active: boolean }) {
   const root = useRef<HTMLDivElement>(null);
+  const [cat, setCat] = useState<string | null>(null);
 
   // copy a centred square from each live product canvas into its card
   useEffect(() => {
@@ -63,16 +75,26 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
         <p>Objects that read the room. Each one is a live 3D model: pick a product to turn it, flip it and read it up close.</p>
       </header>
       <div className="shop-bar">
-        <span>
-          <b>Category</b> All objects
-        </span>
-        <span>
-          {String(items.length).padStart(2, "0")} items <b>Sort</b> Catalogue no.
-        </span>
+        <div className="cats" role="group" aria-label="Category">
+          <b>Category</b>
+          <button type="button" aria-pressed={cat === null} onClick={() => setCat(null)}>
+            All objects
+          </button>
+          {ROOMS.map((r) => {
+            const n = items.filter((p) => room(p) === r.code).length;
+            return (
+              <button key={r.code} type="button" data-room={r.code} aria-pressed={cat === r.code} disabled={!n} onClick={() => setCat(cat === r.code ? null : r.code)}>
+                <i aria-hidden="true" />
+                {r.label}
+              </button>
+            );
+          })}
+        </div>
+        <CartButton />
       </div>
       <ul className="shop-grid">
         {items.map((p, i) => (
-          <li key={p.id}>
+          <li key={p.id} hidden={cat !== null && room(p) !== cat}>
             <a href={`#${p.id}`} className="card">
               <span className="card-img">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
