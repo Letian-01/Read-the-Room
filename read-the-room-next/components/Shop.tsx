@@ -3,6 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import Logo from "./Logo";
+import { CartButton } from "./Cart";
 import { OFFSTAGE_ZOOM } from "./useThree";
 
 // The logo flips light / dark. It goes through the Mode Switch's own buttons
@@ -66,9 +67,7 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
         <span>
           <b>Category</b> All objects
         </span>
-        <span>
-          {String(items.length).padStart(2, "0")} items <b>Sort</b> Catalogue no.
-        </span>
+        <CartButton />
       </div>
       <ul className="shop-grid">
         {items.map((p, i) => (
