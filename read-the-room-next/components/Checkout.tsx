@@ -42,7 +42,11 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const F = (w: number, px: number) => `${w} ${px}px 'TWK Burns', Helvetica, Arial, sans-serif`;
 
   const W = 900, M = 64, lineH = 116;
-  const H = 760 + rows.length * lineH;
+  const name = [ship.first, ship.last].filter(Boolean).join(" ");
+  const place = [ship.city, ship.region].filter(Boolean).join(", ");
+  const specs = name || place ? 5 : 4;
+  // header 394, items, spec rows, the closing lines and a bottom margin
+  const H = 394 + rows.length * lineH + specs * 58 + 98 + 72;
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -109,8 +113,6 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   spec("OBJECTS", pad(rows.length));
   spec("ITEMS", pad(rows.reduce((n, r) => n + r.qty, 0)));
   spec("DELIVERY", (DELIVERY.find((d) => d.id === delivery)?.label ?? "Standard").toUpperCase());
-  const name = [ship.first, ship.last].filter(Boolean).join(" ");
-  const place = [ship.city, ship.region].filter(Boolean).join(", ");
   if (name || place) spec("SHIP TO", [name, place].filter(Boolean).join(" / ").toUpperCase());
   spec("PAID", "NOTHING");
 
