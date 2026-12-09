@@ -392,3 +392,100 @@ html.cart-on body{overflow:hidden}
   .co-fields{grid-template-columns:1fr}
   .co-next{flex-direction:column;align-items:stretch}
 }
+
+/* ---------- grid system: the background grid is the layout grid ----------
+   Only where a grid is drawn as a background: shop cards, the product stage, the cart, the checkout summary and the note.
+   --u is one grid cell. Rules, boxes and buttons sit on grid lines; text either hangs its cap height from a line
+   or stands its baseline on one. Font sizes are unchanged; line heights are whole cells.
+   TWK Burns metrics (ascent .96, descent .24, cap .72): in a line box of height L the baseline is L/2 + .36em from the top,
+   so `top:calc(L/2 - .36em)` stands the baseline on the box bottom and `top:calc(.36em - L/2)` hangs the cap from the box top.
+   Two line conventions: on the tags (card, stage) a line covers [k·u - 1px, k·u]; on the paper panels it covers [k·u, k·u + 1px]. */
+
+/* shop card: 13 to 21 columns depending on card width, cell ~25px */
+.card{--cols:13;--u:calc(100cqi / var(--cols));padding:0 var(--u) var(--u);background-size:var(--u) var(--u);background-position:-1px -1px}
+@container (min-width:380px){.card{--cols:15}}
+@container (min-width:450px){.card{--cols:18}}
+@container (min-width:540px){.card{--cols:21}}
+.card-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:0;align-items:end;margin:0;padding:var(--u) 0 calc(var(--u) - 1px)}
+.card-foot > span:first-child{align-self:start}
+.card-foot strong{line-height:var(--u);position:relative;top:calc(.36em - var(--u) / 2)}
+.card-foot small{margin:0;line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+.card-go{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:calc(3 * var(--u) + 1px);height:calc(var(--u) + 1px);padding:0;line-height:1;white-space:nowrap}
+.card-img{margin:0}
+
+/* product stage: 14 to 40 columns depending on its width, cell ~25 to 35px; height a whole number of cells */
+.view{--cols:14;--u:calc(100cqi / var(--cols));background-size:var(--u) var(--u);background-position:-1px -1px;
+  height:round(down,clamp(480px,calc(100vh - var(--nav) - 48px),900px),var(--u))}
+@container (min-width:480px){.view{--cols:20}}
+@container (min-width:700px){.view{--cols:28}}
+@container (min-width:900px){.view{--cols:34}}
+@container (min-width:1150px){.view{--cols:40}}
+/* crop marks hang from the first line in from each edge */
+.cm.tl{left:calc(var(--u) - 1px);top:calc(var(--u) - 1px)}
+.cm.tr{right:var(--u);top:calc(var(--u) - 1px)}
+.cm.bl{left:calc(var(--u) - 1px);bottom:var(--u)}
+.cm.br{right:var(--u);bottom:var(--u)}
+/* dimension lines run along that first line, ticks on the second */
+.dx{left:calc(2 * var(--u) - 1px);right:calc(2 * var(--u));top:calc(var(--u) - 7px)}
+.dy{top:calc(2 * var(--u) - 1px);bottom:calc(2 * var(--u));left:calc(var(--u) - 7px)}
+/* title block: 8 + 3 + 3 cells wide, 2 cells tall, two cells in from the corner */
+.tblock{right:calc(2 * var(--u));bottom:calc(2 * var(--u));box-sizing:border-box;height:calc(2 * var(--u) + 1px);
+  grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u)) calc(3 * var(--u))}
+.tblock div{box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.tblock dd{overflow:hidden;text-overflow:ellipsis}
+/* on a narrow stage the title block drops its third cell and tightens its padding;
+   on the narrowest it moves out to the crop-mark corner so it still clears the vertical dimension line */
+@container (max-width:699px){
+  .frame .tblock{grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u))}
+  .frame .tblock div{padding-left:8px;padding-right:8px}
+  .frame .tblock div:nth-child(3){display:none}
+  .hint{--tb:11}
+}
+@container (max-width:479px){.frame .tblock{right:var(--u);bottom:var(--u)}}
+/* hint stands on the same line as the title block, starting where the dimension line starts, one cell clear of it */
+.hint{left:calc(2 * var(--u));right:calc((var(--tb,14) + 3) * var(--u));bottom:calc(2 * var(--u));line-height:calc(var(--u) / 2);transform:translateY(calc(var(--u) / 4 - .36em))}
+@media (max-width:960px){
+  .view{height:round(down,min(105vw,580px),var(--u))}
+  .tblock{grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u))}
+}
+
+/* cart, checkout summary and note: a fixed 32px cell */
+.cart,.co-side,.co-note{--u:32px}
+.cart,.co-side,.co-note-in{background-size:var(--u) var(--u);background-position:0 0}
+.cart{width:min(calc(14 * var(--u) + 2px),100%);padding:0 var(--u) calc(var(--u) + mod(100dvh,var(--u)))}
+.cart :is(.cart-head,.cart-list,.cart-empty,.cart-foot){width:round(down,100%,2 * var(--u))}
+.co-side > *{width:round(down,100%,var(--u))}
+.co-side > .spec{width:calc(round(down,100%,var(--u)) + 1px)}
+.cart-close{display:block;height:var(--u);margin:0 0 var(--u);line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+/* eyebrow: two cells, figure stands on the first line, rule on the second */
+:is(.cart,.co-side) .eyebrow{height:calc(2 * var(--u));margin:0 0 -1px;padding:0;align-items:flex-start;box-sizing:content-box}
+:is(.cart,.co-side) .eyebrow span{line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+.cart h2{margin:0 0 var(--u);line-height:calc(2 * var(--u));position:relative;top:calc(var(--u) - .36em)}
+.co-side{padding:var(--u) 0 calc(2 * var(--u)) var(--u)}
+.co-side h2{margin:0 0 var(--u);line-height:calc(2 * var(--u));position:relative;top:calc(var(--u) - .36em)}
+/* item rows: 3-cell thumb, text from the 4th line; name hangs from the row's first line, kind stands on the next, spec one cell below */
+:is(.cart,.co-side) .cart-list > li:first-child{margin-top:-2px}
+:is(.cart,.co-side) .cart-list li{grid-template-columns:calc(3 * var(--u)) minmax(0,1fr);gap:0 var(--u);padding:var(--u) 0;margin-bottom:-1px}
+.cart-thumb{width:calc(3 * var(--u))}
+:is(.cart,.co-side) .cart-line strong{line-height:var(--u);position:relative;top:calc(.36em - var(--u) / 2)}
+:is(.cart,.co-side) .cart-line small{margin:calc(-1 * var(--u)) 0 0;line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+/* spec tables: one cell per row, heavy rule on top */
+:is(.cart,.co-side) .spec{margin:0 -1px -1px 0;border:1px solid var(--rule);border-top:0}
+:is(.cart,.co-side) .cart-line .spec{margin-top:var(--u)}
+:is(.cart,.co-side) .spec div{box-sizing:border-box;height:var(--u);padding:4px 10px 0 6px;border:0;border-top:1px solid var(--hair);align-items:start}
+:is(.cart,.co-side) .spec div:first-child{border-top:2px solid var(--rule)}
+:is(.cart,.co-side) .spec dd{align-self:end;padding:0 0 6px;line-height:1}
+.co-side .co-total{margin:var(--u) -1px -1px 0}
+.cart-qty button,.cart-qty output{box-sizing:border-box;min-width:0;width:calc(var(--u) + 1px);height:calc(var(--u) + 1px);min-height:0;padding:0}
+.cart-qty output{line-height:calc(var(--u) - 2px)}
+.cart-qty .cart-remove{width:auto;height:var(--u)}
+.cart-empty{padding:calc(var(--u) - 2px) 0 var(--u);line-height:var(--u)}
+.cart-foot{padding-top:var(--u)}
+.cart-foot .spec{margin:0 -1px calc(var(--u) - 1px) 0}
+.cart-actions :is(button,a){box-sizing:border-box;min-height:0;height:calc(2 * var(--u) + 1px)}
+/* note: 20 cells wide, padded one cell so the two buttons get 9 cells each; heading lines two cells */
+.co-note{max-width:none;width:calc(min(20 * var(--u),round(down,100vw - 36px,2 * var(--u))) + 4px)}
+.co-note-in{padding:var(--u)}
+.co-note h2{margin:0 0 -2px;padding:calc(var(--u) - .36em) 0 .36em;line-height:calc(2 * var(--u))}
+.co-note p{margin:0 0 var(--u);line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
+.co-note-act button{box-sizing:border-box;min-height:0;height:calc(2 * var(--u) + 1px)}
