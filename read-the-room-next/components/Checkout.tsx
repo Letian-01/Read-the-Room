@@ -97,19 +97,22 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     if (img) x.drawImage(img, tx + TH * 0.06, ty + TH * 0.06, TH * 0.88, TH * 0.88);
   };
 
-  // a QR code per item, linking back to its product tab: ink modules on a paper square, 3 cells like the picture.
-  // Modules snap to whole device pixels at the 3x export so they stay crisp and scannable.
-  const qr = (id: string, qx: number, qy: number) => {
+  // a QR code per item, linking back to its product tab, 3 cells like the picture. Colour-coded like the product's tag:
+  // modules and frame in the tag colour on a paper square (the paper-tag room uses its blue rule colour instead),
+  // so the code keeps dark-on-light contrast for scanning. Modules snap to whole device pixels at the 3x export.
+  const qr = (id: string, no: string, qx: number, qy: number) => {
+    const [bg, line] = TAG[no.split("-")[1] ?? ""] ?? TAG.LIV;
+    const tone = css.getPropertyValue(bg === "--c-paper" ? line : bg).trim() || ink;
     const code = QRCode.create(`${location.origin}${location.pathname}#${id}`, { errorCorrectionLevel: "M" });
     const n = code.modules.size, quiet = 2;
     const cell = Math.floor((TH * S) / (n + 2 * quiet)) / S;
     const off = (TH - cell * n) / 2;
     x.fillStyle = paper;
     x.fillRect(qx, qy, TH, TH);
-    x.strokeStyle = ink;
+    x.strokeStyle = tone;
     x.lineWidth = 1;
     x.strokeRect(qx + 0.5, qy + 0.5, TH - 1, TH - 1);
-    x.fillStyle = ink;
+    x.fillStyle = tone;
     for (let r = 0; r < n; r++)
       for (let k = 0; k < n; k++)
         if (code.modules.get(r, k)) x.fillRect(qx + off + k * cell, qy + off + r * cell, cell, cell);
@@ -159,7 +162,7 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     text(item.kind, 17, y + 3 * G, 45, "left", ink, tx);
     text(item.no, 13, y + 4 * G, 70, "left", blue, tx);
     text(pad(qty), 30, y + 2 * G, 40, "right", ink, qtyR);
-    qr(item.id, qrX, y + G);
+    qr(item.id, item.no, qrX, y + G);
     y += lineH;
   });
   rule(y, 2);
