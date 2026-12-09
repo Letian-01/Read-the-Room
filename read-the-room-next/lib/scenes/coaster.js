@@ -1,5 +1,7 @@
 // coaster scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
+import { pixelMat } from './lowpoly';
+
 export function initCoaster(T) {
 
 // T is three.js plus OrbitControls, passed in by the component
@@ -33,6 +35,13 @@ const SOLID = snap(new T.MeshLambertMaterial({map:atlas, name:'Atlas'}));
 const SOLID2 = snap(new T.MeshLambertMaterial({map:atlas, side:T.DoubleSide, vertexColors:true, name:'AtlasDoubleSided'}));
 const CLEAR = snap(new T.MeshLambertMaterial({map:atlas, transparent:true, side:T.DoubleSide, depthWrite:false, name:'AtlasGlass'}));
 const LIQ = snap(new T.MeshLambertMaterial({map:atlas, transparent:true, opacity:.6, side:T.DoubleSide, depthWrite:false, name:'AtlasLiquid'}));
+// the coaster and the martini (the user's call): matte and unlit, with the light and shade painted on
+// as coloured pixels on the atlas's own texel grid, like the blind (see lowpoly.js). The meter, its
+// clamp, the $20 and the coins keep the lit atlas materials above.
+const PX = { map: atlas, tex: [AW, AH] };
+const P_SOLID = pixelMat(T, { ...PX, name: 'AtlasPixel' });
+const P_CLEAR = pixelMat(T, { ...PX, transparent: true, side: T.DoubleSide, depthWrite: false, name: 'AtlasGlassPixel' });
+const P_LIQ = pixelMat(T, { ...PX, transparent: true, opacity: .6, side: T.DoubleSide, depthWrite: false, name: 'AtlasLiquidPixel' });
 const part = (geo, rects, m=SOLID)=> new T.Mesh(uv(geo, rects), m);
 
 // ---------- scene ----------
@@ -50,7 +59,7 @@ const model = new T.Group(); model.name = 'ParkTipCoaster'; scene.add(model);
 // ---------- coaster: printed pulp board ----------
 const S = 10, TH = .32;
 const SIDE = 'coaster_side';
-const coaster = part(new T.BoxGeometry(S, TH, S), [SIDE, SIDE, 'coaster_top', 'coaster_bottom', SIDE, SIDE]);
+const coaster = part(new T.BoxGeometry(S, TH, S), [SIDE, SIDE, 'coaster_top', 'coaster_bottom', SIDE, SIDE], P_SOLID);
 coaster.position.y = TH/2; coaster.name = 'Coaster'; model.add(coaster);
 
 // ---------- raised road paint: the border and PARK stand proud of the board, one block per painted texel ----------
@@ -72,20 +81,20 @@ const PAINT_MASK = "0,0,0,0,0,12vwzoefjlykjgcnpc,25rtzcsv37x52wpbpc,4bjnyplq6fua
   }
   const eg = new T.BufferGeometry();
   eg.setAttribute('position', new T.Float32BufferAttribute(pos,3)); eg.setAttribute('uv', new T.Float32BufferAttribute(uvs,2)); eg.computeVertexNormals();
-  const emboss = new T.Mesh(eg, SOLID); emboss.name = 'RaisedPaint'; model.add(emboss);
+  const emboss = new T.Mesh(eg, P_SOLID); emboss.name = 'RaisedPaint'; model.add(emboss);
 }
 
 // ---------- martini glass: 6-sided lathe ----------
 const glass = new T.Group(); glass.name = 'Martini'; glass.position.set(.7, TH, -.5); model.add(glass);
 const prof = [[0,0],[2.15,0],[2.15,.18],[.2,.55],[.2,5.3],[3.15,8.65]].map(p=>new T.Vector2(p[0],p[1]));
-const glassMesh = part(new T.LatheGeometry(prof, 6), 'glass', CLEAR); glassMesh.renderOrder = 3; glass.add(glassMesh);
-const liq = part(new T.LatheGeometry([[0,5.6],[2.3,7.82]].map(p=>new T.Vector2(p[0],p[1])), 6), 'liquid', LIQ); liq.renderOrder = 1; glass.add(liq);
-const surf = part(new T.CircleGeometry(2.3,6), 'liquid', LIQ); surf.rotation.x = -Math.PI/2; surf.position.y = 7.82; surf.renderOrder = 2; glass.add(surf);
+const glassMesh = part(new T.LatheGeometry(prof, 6), 'glass', P_CLEAR); glassMesh.renderOrder = 3; glass.add(glassMesh);
+const liq = part(new T.LatheGeometry([[0,5.6],[2.3,7.82]].map(p=>new T.Vector2(p[0],p[1])), 6), 'liquid', P_LIQ); liq.renderOrder = 1; glass.add(liq);
+const surf = part(new T.CircleGeometry(2.3,6), 'liquid', P_LIQ); surf.rotation.x = -Math.PI/2; surf.position.y = 7.82; surf.renderOrder = 2; glass.add(surf);
 const pick = new T.Group(); pick.position.set(-.6,6.7,.35); pick.rotation.set(.15,-.35,-.78); glass.add(pick);
-const stick = part(new T.BoxGeometry(.11,5.3,.11), 'pick'); stick.position.y = 2.2; pick.add(stick);
+const stick = part(new T.BoxGeometry(.11,5.3,.11), 'pick', P_SOLID); stick.position.y = 2.2; pick.add(stick);
 [0.15, 1.15].forEach((y,i)=>{
-  const o = part(new T.OctahedronGeometry(.58,0), 'olive'); o.scale.set(1,1.25,1); o.position.y = y; o.rotation.y = i*.7; pick.add(o);
-  const pim = part(new T.CylinderGeometry(.22,.22,.08,4), 'pimento'); pim.position.y = y+.62; pick.add(pim);
+  const o = part(new T.OctahedronGeometry(.58,0), 'olive', P_SOLID); o.scale.set(1,1.25,1); o.position.y = y; o.rotation.y = i*.7; pick.add(o);
+  const pim = part(new T.CylinderGeometry(.22,.22,.08,4), 'pimento', P_SOLID); pim.position.y = y+.62; pick.add(pim);
 });
 
 // ---------- corner clamp ----------
