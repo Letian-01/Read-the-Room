@@ -69,7 +69,7 @@ const model = new T.Group(); model.name = 'NewMail'; scene.add(model);
 const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.name = name; return m; };
 
 // ---------- the mailbox: a steel tunnel, 17" long and 7" wide, flat sides and an arched roof ----------
-const L = 17, HW = 3.5, SIDE_H = 5.5, Y0 = 48;           // length, half width, height of the flat sides, floor height
+const L = 17, HW = 3.5, SIDE_H = 5.5, Y0 = 34;           // length, half width, height of the flat sides, floor height
 function tunnel(hw, sh, seg = 8){                          // the profile in (z, y), floor at y = 0
   const s = new T.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, sh);
   for (let i = 1; i <= seg; i++){ const a = i/seg*Math.PI; s.lineTo(hw*Math.cos(a), sh + hw*Math.sin(a)); }
@@ -97,25 +97,31 @@ for (const sz of [1, -1]){
   for (const sx of [-6.6, -2.2, 2.2, 6.6]){ const s = mesh(new T.CylinderGeometry(.13, .13, .08, 6), STEEL2, 'Screw'); s.rotation.x = Math.PI/2; s.position.set(sx, .45, sz*(HW + .03)); box.add(s); }
 }
 
-// ---------- the red flag on the +z side: pivot near the door, the blade toward the rear ----------
-const flag = new T.Group(); flag.name = 'Flag'; flag.position.set(-4.3, 3.3, HW + .26); box.add(flag);
+// ---------- the red flag high on the +z side, on the roof's shoulder: pivot near the door, the blade toward the rear ----------
+// (placed by the user) the mount leans with the curve of the roof, so the flag lies flat against it
+const FLAG_Y = SIDE_H + 1.9, FLAG_TILT = Math.asin((FLAG_Y - SIDE_H)/HW);
+const flagMount = new T.Group(); flagMount.name = 'FlagMount'; flagMount.rotation.x = -FLAG_TILT;
+flagMount.position.set(-4.3, SIDE_H + (HW + .26)*Math.sin(FLAG_TILT), (HW + .26)*Math.cos(FLAG_TILT)); box.add(flagMount);
+const flag = new T.Group(); flag.name = 'Flag'; flagMount.add(flag);
 { const hub = mesh(new T.CylinderGeometry(.42, .42, .3, 8), STEEL2, 'FlagHub'); hub.rotation.x = Math.PI/2; hub.position.z = -.12; flag.add(hub);
-  const arm = mesh(new T.BoxGeometry(5.4, .5, .12), RED, 'FlagArm'); arm.position.set(2.5, 0, 0); flag.add(arm);
-  const blade = new T.Shape(); blade.moveTo(4.6, -.25); blade.lineTo(7.1, -.25); blade.lineTo(7.1, 1.1); blade.lineTo(5.0, 1.1); blade.lineTo(4.6, .5); blade.closePath();
+  const arm = mesh(new T.BoxGeometry(7.4, .5, .12), RED, 'FlagArm'); arm.position.set(3.5, 0, 0); flag.add(arm);
+  const blade = new T.Shape(); blade.moveTo(6.6, -.25); blade.lineTo(9.3, -.25); blade.lineTo(9.3, 1.1); blade.lineTo(7.0, 1.1); blade.lineTo(6.6, .5); blade.closePath();
   const bg = new T.ExtrudeGeometry(blade, { depth: .12, bevelEnabled: false }); bg.translate(0, 0, -.06);
   flag.add(mesh(bg, RED, 'FlagBlade'));
   const pin = mesh(new T.CylinderGeometry(.12, .12, .2, 6), STEEL2, 'FlagPin'); pin.rotation.x = Math.PI/2; pin.position.z = .12; flag.add(pin); }
 
 // ---------- post and mounting bracket ----------
-const post = mesh(new T.CylinderGeometry(1.3, 1.3, 45.6, 8), STEEL, 'Post'); post.position.y = 22.8; model.add(post);
-const sleeve = mesh(new T.CylinderGeometry(1.4, 1.4, .7, 8), STEEL2, 'PostJoint'); sleeve.position.y = 19.5; model.add(sleeve);
-const collar = mesh(new T.CylinderGeometry(2.1, 1.42, 2.2, 8), STEEL2, 'Collar'); collar.position.y = 46.65; model.add(collar);
-const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), STEEL2, 'Saddle'); saddle.position.y = 47.85; model.add(saddle);
+// shortened by the user: the post stops just under the bracket, so its height follows the floor height Y0
+const POST = Y0 - 2.4;
+const post = mesh(new T.CylinderGeometry(1.3, 1.3, POST, 8), STEEL, 'Post'); post.position.y = POST/2; model.add(post);
+const sleeve = mesh(new T.CylinderGeometry(1.4, 1.4, .7, 8), STEEL2, 'PostJoint'); sleeve.position.y = POST*.43; model.add(sleeve);
+const collar = mesh(new T.CylinderGeometry(2.1, 1.42, 2.2, 8), STEEL2, 'Collar'); collar.position.y = Y0 - 1.35; model.add(collar);
+const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), STEEL2, 'Saddle'); saddle.position.y = Y0 - .15; model.add(saddle);
 
 // ---------- the geocache: a clear snap-lid tub stuck to the side near the rear ----------
 // Its own group: origin on the tub's back face, x along the mailbox, y up, z out from the wall.
 const CW = 3.6, CH = 5.0, CR = .45, DEPTH = 1.9, PAD = .2;
-const cache = new T.Group(); cache.name = 'UnsubscribeCache'; cache.position.set(5.6, 2.8, HW + PAD); box.add(cache);
+const cache = new T.Group(); cache.name = 'UnsubscribeCache'; cache.position.set(.3, 3.85, HW + PAD); box.add(cache);
 // rounded rectangle outline, counter-clockwise
 function rr(w, h, r, seg = 3){ const p = [];
   for (const [cx, cy, a0] of [[w/2 - r, h/2 - r, 0], [-w/2 + r, h/2 - r, .5], [-w/2 + r, -h/2 + r, 1], [w/2 - r, -h/2 + r, 1.5]])
@@ -169,11 +175,11 @@ for (const [nx, ny, span, edge] of [[1, 0, 1.5, LW/2], [-1, 0, 1.5, LW/2], [0, 1
 const ctr = new T.OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.minDistance = 12; ctr.maxDistance = 190; ctr.autoRotateSpeed = 1.4;
 const V = {
-  hero:  [[-24, 61, 37], [0, 49.5, 0]],
-  side:  [[2, 52, 42], [1, 51.5, 0]],
-  front: [[-44, 54, 4], [0, 51, 0]],
-  close: [[17, 55, 20], [5.6, 51, 4.6]],
-  full:  [[-70, 52, 118], [0, 28.5, 0]],
+  hero:  [[-24, 47, 37], [0, 35.5, 0]],
+  side:  [[2, 38, 42], [1, 37.5, 0]],
+  front: [[-44, 40, 4], [0, 37, 0]],
+  close: [[11, 41, 20], [.3, 37.5, 4.6]],
+  full:  [[-52, 40, 88], [0, 24, 0]],
 };
 let tween = null;
 function go(k){ const [p, t] = V[k]; tween = { p0: cam.position.clone(), t0: ctr.target.clone(), p: new T.Vector3(...p), t: new T.Vector3(...t), s: performance.now() }; }
@@ -194,7 +200,8 @@ function pose(){
   const a = ease(Math.min(1, lidT/.45)), b = ease(Math.max(0, (lidT - .45)/.55));
   latches.forEach(h=>{ h.rotation.y = -a*1.9; });
   lid.position.set(b*.6, 0, b*2.4); lid.rotation.set(0, -b*.55, b*.08);
-  flag.rotation.z = ease(flagT)*Math.PI/2;
+  // raised, the flag swings upright and stands plumb instead of leaning with the roof
+  const f = ease(flagT); flag.rotation.z = f*Math.PI/2; flagMount.rotation.x = -FLAG_TILT*(1 - f);
 }
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
