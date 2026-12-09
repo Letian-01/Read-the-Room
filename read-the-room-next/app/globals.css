@@ -313,3 +313,21 @@ html.cart-on body{overflow:hidden}
 .cart-actions button:disabled{opacity:.4;cursor:default;color:var(--ink);border-color:var(--rule)}
 .cart-actions .cart-keep{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
 @media (max-width:960px){.prod > .buy{padding-right:0}}
+
+/* ---------- shop categories: one per room, colour coded like the product tags ---------- */
+.shop-bar{align-items:center}
+.cats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px}
+.cats b{margin-right:10px}
+.cats button{display:inline-flex;align-items:center;gap:7px;min-height:0;margin:0;padding:5px 9px;border:1px solid transparent;background:none;font:55 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.cats button i{width:11px;height:11px;flex:none;background:var(--sw);box-shadow:inset 0 0 0 1px var(--sw-rule,transparent)}
+.cats button:hover:not(:disabled){background:none;border-color:var(--rule);color:var(--ink)}
+.cats button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.cats button[aria-pressed=true]:hover{background:var(--ink);color:var(--paper)}
+.cats button[aria-pressed=true] i{box-shadow:inset 0 0 0 1px var(--paper)}
+.cats button:disabled{opacity:.35;cursor:default}
+.cats [data-room=KIT]{--sw:var(--c-paper);--sw-rule:var(--c-blue)}
+.cats [data-room=BED]{--sw:var(--c-ink);--sw-rule:color-mix(in srgb,var(--c-paper) 30%,transparent)}
+.cats [data-room=LIV]{--sw:var(--c-blue)}
+.cats [data-room=ENT]{--sw:var(--c-sky)}
+.cats [data-room=OBJ]{--sw:var(--c-grey)}
+.shop-grid li[hidden]{display:none}
