@@ -305,7 +305,8 @@ const openBtn = document.getElementById('umbrella-open');
 const setOpen = (on)=>{ if (on && !openGoal) paintPrint(); openGoal = on ? 1 : 0; press(openBtn, on); };
 openBtn.addEventListener('click', ()=>setOpen(!openGoal));
 // like the default view, the umbrella is open again whenever the shop or its page is opened
-window.addEventListener('hashchange', ()=>setOpen(true));
+// (after every tab change, see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{ setOpen(true); openT = 1; build(1); if (tween) tween.s = -1e9; });
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click', ()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x, x === b)); go(b.dataset.v); }));
 sb.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });

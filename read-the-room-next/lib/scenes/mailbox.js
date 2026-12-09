@@ -240,6 +240,12 @@ renderer.domElement.addEventListener('pointerup', e=>{
   if (o === cache) setLid(!lidGoal); else if (o === flag) setFlag(!flagGoal);
 });
 
+// back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{
+  setLid(false); setFlag(false); lidT = flagT = 0; pose();
+  if (tween) tween.s = -1e9;
+});
+
 // hooks for offline export
 window.__mailbox = { scene, model, cam, ctr, renderer, go, V, setLid, setFlag };
 }

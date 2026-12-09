@@ -36,6 +36,9 @@ input.addEventListener('input', ()=>{ typed = input.value; state = 'idle'; mat.r
 vb.addEventListener('click', verify);
 input.addEventListener('keydown', e=>{ if (e.key === 'Enter') verify(); });
 
+// back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{ typed = ''; state = 'idle'; input.value = ''; input.blur(); mat.repaint(); });
+
 // hooks for offline export
 window.__doormat = { ...mat, verify };
 }

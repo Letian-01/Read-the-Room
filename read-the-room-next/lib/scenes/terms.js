@@ -48,6 +48,9 @@ const btns = mat.ROOT.querySelectorAll('[data-c]');
 function choose(k){ choice = choice === k ? null : k; mat.repaint(); btns.forEach(b=>mat.press(b, b.dataset.c === choice)); }
 btns.forEach(b=>b.addEventListener('click', ()=>choose(b.dataset.c)));
 
+// back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{ choice = null; mat.repaint(); btns.forEach(b=>mat.press(b, false)); });
+
 // hooks for offline export
 window.__terms = { ...mat, choose };
 }

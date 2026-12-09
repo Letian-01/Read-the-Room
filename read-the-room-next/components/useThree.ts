@@ -40,18 +40,23 @@ class ProductControls extends OrbitControls {
   }
 }
 
+// Fired after every tab change: each scene puts its own model back to its default
+// state (blind tilt, lid, flag, martini, mat print, sleeper, umbrella...), so whatever
+// was done on a product page never shows on the shop cards or on the next visit.
+// detail.shop is true when the shop (home) is showing.
+export const RESET_EVENT = "rtr-reset";
+
 if (typeof window !== "undefined") {
   // after Products has shown the new tab, put every viewer back to its default
-  // view (the first View button, which undoes any zoom or preset) and switch its
-  // turntable back on, so the shop cards and a freshly opened page always start there
+  // view (the first View button, which undoes any zoom or preset), reset each model,
+  // and switch its turntable back on, so the shop cards and a freshly opened page always start there
   window.addEventListener("hashchange", () =>
     requestAnimationFrame(() => {
       document.querySelectorAll(".prod").forEach((page) => {
-        // the first Show button too (the pillowcases' Sleep on it goes back to the bare pillow)
-        // (only there: the Mode Switch's data-m buttons set the site theme and must stay put)
-        if (page.querySelector('[data-m="sleep"]')) page.querySelector<HTMLButtonElement>("button[data-m]")?.click();
         page.querySelector<HTMLButtonElement>("button[data-v]")?.click();
       });
+      const shop = !!document.querySelector(".prod.offstage");
+      window.dispatchEvent(new CustomEvent(RESET_EVENT, { detail: { shop } }));
       if (!reduceMotion()) spinButtons(document, "false").forEach((b) => b.click());
     }),
   );

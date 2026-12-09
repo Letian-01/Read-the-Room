@@ -297,6 +297,12 @@ ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
 sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 show('pillow');
 
+// back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
+window.addEventListener('rtr-reset', ()=>{
+  show('pillow'); drop = null; dent = 0; shape(); sleeper.position.y = LIE_Y;
+  if (tween) tween.s = -1e9;
+});
+
 // hooks for offline export
 window['__' + key] = { scene, cam, ctr, renderer, show, go, repaint: paintTop };
 }
