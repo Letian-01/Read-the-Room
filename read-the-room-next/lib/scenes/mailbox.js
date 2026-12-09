@@ -15,13 +15,13 @@ const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFil
 function shrink(big, small){ const x = small.getContext('2d'); x.imageSmoothingQuality = 'high'; x.clearRect(0, 0, small.width, small.height); x.drawImage(big, 0, 0, small.width, small.height); }
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
 
-// the lid sticker: white label, "Unsubscribe" in black, read bottom to top as in the mockup
-const LBig = canvas(320, 640), LSmall = canvas(56, 112), labelMap = nearest(new T.CanvasTexture(LSmall));
+// the lid sticker: white label, "Unsubscribe" in black, reading left to right on the landscape lid
+const LBig = canvas(640, 256), LSmall = canvas(140, 56), labelMap = nearest(new T.CanvasTexture(LSmall));
 function paintLabel(){
   const x = LBig.getContext('2d');
-  x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 320, 640);
-  x.strokeStyle = '#d9d9d6'; x.lineWidth = 10; x.strokeRect(5, 5, 310, 630);
-  x.save(); x.translate(160, 320); x.rotate(-Math.PI/2);
+  x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 640, 256);
+  x.strokeStyle = '#d9d9d6'; x.lineWidth = 10; x.strokeRect(5, 5, 630, 246);
+  x.save(); x.translate(320, 128);
   x.fillStyle = '#1b1b1b'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = `150px ${FONT}`; const w = x.measureText('Unsubscribe').width;
   x.font = `${Math.floor(150*Math.min(1, 560/w))}px ${FONT}`; x.fillText('Unsubscribe', 0, 6);
@@ -120,7 +120,8 @@ const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), STEEL2, 'Saddle'); saddle.p
 
 // ---------- the geocache: a clear snap-lid tub stuck to the side near the rear ----------
 // Its own group: origin on the tub's back face, x along the mailbox, y up, z out from the wall.
-const CW = 3.6, CH = 5.0, CR = .45, DEPTH = 1.9, PAD = .2;
+// landscape (the user's call): long side along the mailbox, so the label reads level
+const CW = 7.0, CH = 4.0, CR = .5, DEPTH = 1.9, PAD = .2;
 const cache = new T.Group(); cache.name = 'UnsubscribeCache'; cache.position.set(.3, 3.85, HW + PAD); box.add(cache);
 // rounded rectangle outline, counter-clockwise
 function rr(w, h, r, seg = 3){ const p = [];
@@ -139,14 +140,14 @@ const rrShape = (w, h, r)=>{ const s = new T.Shape(), p = rr(w, h, r); s.moveTo(
   const ring = rrShape(CW + .22, CH + .22, CR + .1); ring.holes.push(new T.Path(rr(CW - .04, CH - .04, CR).map(([x, y])=>new T.Vector2(x, y)).reverse()));
   const fl = mesh(new T.ExtrudeGeometry(ring, { depth: .1, bevelEnabled: false }), CLEAR, 'RimFlange'); fl.position.z = DEPTH - .1; fl.renderOrder = 3; cache.add(fl);
   // a nub on each wall for a latch to snap over
-  for (const [x, y, w, h] of [[CW/2 + .02, 0, .12, 1.2], [-CW/2 - .02, 0, .12, 1.2], [0, CH/2 + .02, 1.0, .12], [0, -CH/2 - .02, 1.0, .12]]){
+  for (const [x, y, w, h] of [[CW/2 + .02, 0, .12, 1.0], [-CW/2 - .02, 0, .12, 1.0], [0, CH/2 + .02, 1.8, .12], [0, -CH/2 - .02, 1.8, .12]]){
     const n = mesh(new T.BoxGeometry(w, h, .14), CLEAR, 'LatchNub'); n.position.set(x*.985, y*.985, DEPTH - .55); n.renderOrder = 3; cache.add(n); } }
 // four grey foam adhesive pads in the gap between tub and steel
 for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){
   const p = mesh(new T.BoxGeometry(.85, .85, PAD), FOAM, 'AdhesivePad'); p.position.set(x*(CW*.45 - .6), y*(CH*.465 - .6), -PAD/2); cache.add(p); }
 // what's inside: a folded log sheet and a stub of pencil, as in any geocache
-const slip = mesh(new T.PlaneGeometry(2.2, 2.9), SLIP, 'LogSheet'); slip.position.set(-.1, .3, .35); slip.rotation.set(-.12, .08, .06); slip.renderOrder = 1; cache.add(slip);
-{ const pencil = new T.Group(); pencil.name = 'Pencil'; pencil.position.set(.35, -1.55, .55); pencil.rotation.set(0, .1, 1.2); cache.add(pencil);
+const slip = mesh(new T.PlaneGeometry(2.2, 2.9), SLIP, 'LogSheet'); slip.position.set(-1.2, .2, .35); slip.rotation.set(-.08, .1, Math.PI/2 + .06); slip.renderOrder = 1; cache.add(slip);
+{ const pencil = new T.Group(); pencil.name = 'Pencil'; pencil.position.set(1.7, -1.1, .55); pencil.rotation.set(0, .1, Math.PI/2 - .15); cache.add(pencil);
   pencil.add(mesh(new T.CylinderGeometry(.13, .13, 1.6, 6), WOOD));
   const tip = mesh(new T.ConeGeometry(.13, .4, 6), WOOD); tip.position.y = 1.0; pencil.add(tip);
   const lead = mesh(new T.ConeGeometry(.05, .15, 6), LEAD); lead.position.y = 1.15; pencil.add(lead); }
@@ -160,10 +161,10 @@ const LID_Z = DEPTH + .02, LW = CW + .3, LH = CH + .3;
   const gk = mesh(new T.ExtrudeGeometry(ring, { depth: .1, bevelEnabled: false }), GASKET, 'Gasket'); gk.position.z = LID_Z; lid.add(gk);
   const raised = mesh(new T.ExtrudeGeometry(rrShape(LW*.72, LH*.8, CR), { depth: .07, bevelEnabled: false }), FROST, 'LidPanel');
   raised.position.z = LID_Z + .34; raised.renderOrder = 5; lid.add(raised);
-  const label = mesh(new T.PlaneGeometry(1.5, 3.0), LABEL, 'Label'); label.position.z = LID_Z + .42; lid.add(label); }
+  const label = mesh(new T.PlaneGeometry(4.5, 1.8), LABEL, 'Label'); label.position.z = LID_Z + .42; lid.add(label); }
 // latches: a flap hinged on each lid edge, folded back over the tub wall onto its nub
 const latches = [];
-for (const [nx, ny, span, edge] of [[1, 0, 1.5, LW/2], [-1, 0, 1.5, LW/2], [0, 1, 1.3, LH/2], [0, -1, 1.3, LH/2]]){
+for (const [nx, ny, span, edge] of [[1, 0, 1.3, LW/2], [-1, 0, 1.3, LW/2], [0, 1, 2.2, LH/2], [0, -1, 2.2, LH/2]]){
   const side = new T.Group(); side.rotation.z = Math.atan2(ny, nx); side.position.set(nx*edge, ny*edge, LID_Z + .2); lid.add(side);
   const hinge = new T.Group(); side.add(hinge);
   const flap = mesh(new T.BoxGeometry(.09, span, .95), FROST, 'Latch'); flap.position.set(.05, 0, -.47); flap.renderOrder = 5; hinge.add(flap);
@@ -178,7 +179,7 @@ const V = {
   hero:  [[-24, 47, 37], [0, 35.5, 0]],
   side:  [[2, 38, 42], [1, 37.5, 0]],
   front: [[-44, 40, 4], [0, 37, 0]],
-  close: [[11, 41, 20], [.3, 37.5, 4.6]],
+  close: [[13, 42, 25], [.3, 37.5, 4.6]],
   full:  [[-52, 40, 88], [0, 24, 0]],
 };
 let tween = null;
