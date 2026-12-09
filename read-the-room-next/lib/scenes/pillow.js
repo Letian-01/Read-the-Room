@@ -5,13 +5,13 @@
 // Show modes: the pillow alone (default), and Sleep on it: a black low-poly bust lofted
 // from the profile silhouette of pic 2, lying on the pillow so from above the profile
 // sits over the bubbles like pic 3.
-// Low-poly and low-res like the blind and the switch: a coarse flat-shaded mesh, the same soft
-// light rig, and a small pixelated embroidery texture.
+// Low-poly and low-res like the blind: a coarse mesh in matte, unlit materials, with all the light
+// and shade painted on as coloured pixels on the same grid as the pixelated embroidery.
 
 // Shared by both pillowcases: the pillow, the sleeper and the page wiring are the same;
 // each case supplies only its embroidery (design paints it in big-canvas pixels).
 //   key: id prefix; the page provides #p-<key>, #<key>-view, #<key>-load, #<key>-spin
-import { lowpolyLights } from './lowpoly';
+import { pixelMat } from './lowpoly';
 
 export function initPillow(T) { createPillow(T, 'pillow'); }
 export function initScalePillow(T) { createPillow(T, 'scales', paintScales); }
@@ -161,9 +161,6 @@ renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xf
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(30, 1, .1, 300);
-lowpolyLights(T, scene);
-// soft bounce from below, so the underside of the pillow reads as the same white cotton when turned over
-const under = new T.DirectionalLight(0xffffff, .3); under.position.set(4, -12, 6); scene.add(under);
 
 // ---------- pillow: two quilted surfaces pinched together at a seam ----------
 // u, v run -1..1 across the footprint; the puff falls to zero at the seam, so the corners pinch into ears.
@@ -199,8 +196,8 @@ function shape(){
 }
 shape();
 const pillow = new T.Group(); pillow.name = 'Pillow'; scene.add(pillow);
-const TOP = new T.MeshLambertMaterial({ map: topMap, side: T.DoubleSide, flatShading: true, name:'Embroidery' });
-const BOT = new T.MeshLambertMaterial({ map: paintTop(true), side: T.DoubleSide, flatShading: true, name:'Cotton' });
+const TOP = pixelMat(T, { map: topMap, tex: [SW, SH], side: T.DoubleSide, name:'Embroidery' });
+const BOT = pixelMat(T, { map: paintTop(true), tex: [SW, SH], side: T.DoubleSide, name:'Cotton' });
 const topMesh = new T.Mesh(topGeo, TOP); topMesh.name = 'PillowTop'; pillow.add(topMesh);
 pillow.add(new T.Mesh(botGeo, BOT));
 pillow.rotation.y = -.04;
@@ -244,7 +241,7 @@ function bustGeo(twist){
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const n = g.toNonIndexed(); n.computeVertexNormals(); return n;
 }
-const INK = new T.MeshLambertMaterial({ color: 0x050505, flatShading: true, side: T.DoubleSide, name:'Silhouette' });
+const INK = pixelMat(T, { color: 0x2a2a2a, cell: .06, lo: .5, hi: 1.1, side: T.DoubleSide, name:'Silhouette' });
 // asleep: on their back, shoulders flat, cheek in the dent and the face turned to the left,
 // so from above the profile lies over the bubbles as in pic 3
 const sleeper = new T.Mesh(bustGeo(1), INK); sleeper.name = 'Sleeper'; scene.add(sleeper);

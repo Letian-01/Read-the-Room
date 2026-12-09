@@ -3,10 +3,10 @@
 // The print lives only on the inside face of the canopy, so it shows only while the umbrella is
 // open; folded, the white outside wraps round it. The canopy is one parametric mesh of eight gores
 // that the open / close control morphs, with the runner and stretchers following along the shaft.
-// Low-poly and low-res like the blind and the switch: few facets, matte flat-shaded faces with a
-// pixel grain, the same soft light rig, and a small pixelated forecast print.
+// Low-poly and low-res like the blind: few facets, and matte surfaces that ignore the scene light;
+// all the light and shade is painted on as coloured pixels, over a small pixelated forecast print.
 // Units are inches; the handle's lowest point is near y = 0 and the tip at y = 37.
-import { lowpolyLights, matte } from './lowpoly';
+import { pixelMat, matte } from './lowpoly';
 
 export function initUmbrella(T) {
 const ROOT = document.getElementById('p-umbrella');
@@ -148,13 +148,14 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .finally(()=>document.getElementById('umbrella-load')?.remove());
 
 // ---------- materials ----------
-// matte and flat-faced, over a coarse pixel grain
-const G = { px: 16, grain: .012 };
-const CANVAS = matte(T, 0xeeeeec, { ...G, repeat: .06 }, { side: T.FrontSide, name: 'CanopyTop' });
-const PRINT = new T.MeshLambertMaterial({ map: printMap, flatShading: true, side: T.BackSide, name: 'CanopyPrint' });
-const METAL = matte(T, 0xb9bcc0, G, { name: 'Shaft' });
-const RIB = matte(T, 0x4a4d52, G, { name: 'Rib' });
-const PLASTIC = matte(T, 0xf2f2f0, G, { name: 'WhitePlastic' });
+// matte and unlit: the light and shade are painted on in pixels (see lowpoly.js); the canopy's
+// pixels follow the forecast print's grid
+// (outside, a coarser grid of a third of the print's resolution, so the shading pixels read from a distance)
+const CANVAS = pixelMat(T, { color: 0xeeeeec, tex: [PSmall.width/3, PSmall.height/3], lo: .4, hi: .96, mid: 30, grad: .025, side: T.FrontSide, name: 'CanopyTop' });
+const PRINT = pixelMat(T, { map: printMap, tex: [PSmall.width, PSmall.height], lo: .7, side: T.BackSide, name: 'CanopyPrint' });
+const METAL = matte(T, 0xb9bcc0, { cell: .12, mid: 22, grad: .012 }, { name: 'Shaft' });
+const RIB = matte(T, 0x4a4d52, .12, { name: 'Rib' });
+const PLASTIC = matte(T, 0xf2f2f0, { cell: .12, lo: .4, hi: .96 }, { name: 'WhitePlastic' });
 
 // ---------- scene ----------
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -162,8 +163,6 @@ renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xf
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(30, 1, .5, 800);
-lowpolyLights(T, scene);
-const fill = new T.DirectionalLight(0xdfe8ff, .25); fill.position.set(8, -10, -6); scene.add(fill);   // a weak lift from below, so the print reads
 const model = new T.Group(); model.name = 'Umbrella'; scene.add(model);
 const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.name = name; return m; };
 
@@ -263,6 +262,7 @@ function build(t){
     if (g === 0){ runner.position.y = ry; spring.position.set(.28, t > .9 ? ry - 1.9 : 16.2, 0); }
   }
   canopyGeo.attributes.position.needsUpdate = true;
+  canopyGeo.computeVertexNormals();                      // smooth across a gore, creased at the ribs: shades in pixel bands
   canopyGeo.computeBoundingSphere();
 }
 

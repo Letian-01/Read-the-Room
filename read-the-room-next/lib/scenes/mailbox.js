@@ -3,10 +3,10 @@
 // The container is its own object: a clear tub on four grey foam adhesive pads, so a thin gap shows
 // between it and the steel, with its own lid, blue gasket and four snap latches. Built in 3D, the
 // tub sits flat on the mailbox wall and turns with it, so the mockup's mismatched perspective is gone.
-// Low-poly and low-res like the blind and the switch: few facets, matte flat-shaded faces with a
-// pixel grain, the same soft light rig, and small pixelated paper textures.
+// Low-poly and low-res like the blind: few facets, and matte surfaces that ignore the scene light;
+// all the light and shade is painted on as coloured pixels, and the paper textures are pixelated.
 // Units are inches; the ground is y = 0. The door faces -x, the flag side faces +z.
-import { lowpolyLights, matte } from './lowpoly';
+import { pixelMat, matte } from './lowpoly';
 
 export function initMailbox(T) {
 const ROOT = document.getElementById('p-mailbox');
@@ -44,24 +44,22 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .then(f=>{ document.fonts.add(f); paintLabel(); }).catch(()=>{})
   .finally(()=>document.getElementById('mailbox-load')?.remove());
 
-// ---------- materials: matte, flat-faced, over a coarse pixel grain (world-inch uvs, so ~2 texels an inch) ----------
-const G = { px: 16, grain: .012, repeat: .1 };
-const STEEL2 = matte(T, 0x141414, G, { name: 'BlackTrim' });
+// ---------- materials: matte and unlit; the light and shade are painted on in pixels (see lowpoly.js) ----------
+// pixels 1/5 inch across; the painted light falls off from the roof down to the foot of the post
+const G = { cell: .2, mid: 38, grad: .018 };
+const STEEL2 = matte(T, 0x262626, G, { name: 'BlackTrim' });
 // the box, post and bracket are light grey painted steel (the user's call); the flag hub and pin stay black
-// (the softer matte light no longer blows the grey out, so the values are raised to keep the same light grey on screen)
 const GREY = matte(T, 0xd2d2cf, G, { name: 'GreySteel' });
 const GREY2 = matte(T, 0xb8b8b5, G, { name: 'GreyTrim' });
 const RED = matte(T, 0xd8282a, G, { name: 'Flag' });
 const FOAM = matte(T, 0x8c8c8c, G, { name: 'AdhesivePad' });
 const GASKET = matte(T, 0x3a69a3, G, { name: 'Gasket' });
-const CLEAR = new T.MeshLambertMaterial({ color: 0xeef3f6, transparent: true, opacity: .32,
-  side: T.DoubleSide, depthWrite: false, flatShading: true, name: 'ClearTub' });
-const FROST = new T.MeshLambertMaterial({ color: 0xf2f6f8, transparent: true, opacity: .5,
-  side: T.DoubleSide, depthWrite: false, flatShading: true, name: 'ClearLid' });
-const LABEL = new T.MeshLambertMaterial({ map: labelMap, name: 'Label' });
-const SLIP = new T.MeshLambertMaterial({ map: slipMap, side: T.DoubleSide, name: 'LogSheet' });
-const WOOD = matte(T, 0xc9a77a, G, { name: 'Pencil' });
-const LEAD = matte(T, 0x333333, G, { name: 'Lead' });
+const CLEAR = pixelMat(T, { color: 0xeef3f6, ...G, transparent: true, opacity: .32, side: T.DoubleSide, depthWrite: false, name: 'ClearTub' });
+const FROST = pixelMat(T, { color: 0xf2f6f8, ...G, transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false, name: 'ClearLid' });
+const LABEL = pixelMat(T, { map: labelMap, tex: [LSmall.width, LSmall.height], lo: .8, levels: 4, name: 'Label' });
+const SLIP = pixelMat(T, { map: slipMap, tex: [SSmall.width, SSmall.height], lo: .75, levels: 4, side: T.DoubleSide, name: 'LogSheet' });
+const WOOD = matte(T, 0xc9a77a, .08, { name: 'Pencil' });
+const LEAD = matte(T, 0x333333, .08, { name: 'Lead' });
 
 // ---------- scene ----------
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -69,7 +67,6 @@ renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xf
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(30, 1, .5, 600);
-lowpolyLights(T, scene);
 const model = new T.Group(); model.name = 'NewMail'; scene.add(model);
 const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.name = name; return m; };
 
