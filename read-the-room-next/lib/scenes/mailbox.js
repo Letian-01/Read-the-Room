@@ -44,6 +44,9 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
 // ---------- materials ----------
 const STEEL = new T.MeshPhongMaterial({ color: 0x080808, specular: 0x5a5a5a, shininess: 34, flatShading: true, name: 'BlackSteel' });
 const STEEL2 = new T.MeshPhongMaterial({ color: 0x050505, specular: 0x404040, shininess: 30, flatShading: true, name: 'BlackTrim' });
+// the box itself is light grey painted steel (the user's call); post, bracket and flag hardware stay black
+const GREY = new T.MeshPhongMaterial({ color: 0x9c9c9a, specular: 0x4a4a4a, shininess: 34, flatShading: true, name: 'GreySteel' });
+const GREY2 = new T.MeshPhongMaterial({ color: 0x80807e, specular: 0x3a3a3a, shininess: 30, flatShading: true, name: 'GreyTrim' });
 const RED = new T.MeshPhongMaterial({ color: 0xd8282a, specular: 0x552222, shininess: 26, flatShading: true, name: 'Flag' });
 const FOAM = new T.MeshLambertMaterial({ color: 0x8c8c8c, name: 'AdhesivePad' });
 const GASKET = new T.MeshLambertMaterial({ color: 0x3a69a3, name: 'Gasket' });
@@ -81,20 +84,20 @@ function alongX(shape, len){
   g.rotateY(Math.PI/2); return g;                          // shape x -> world -z (symmetric), extrusion -> world x
 }
 const box = new T.Group(); box.name = 'Mailbox'; box.position.y = Y0; model.add(box);
-const body = mesh(alongX(tunnel(HW, SIDE_H), L - .3), STEEL, 'Body'); body.position.x = -L/2 + .3; box.add(body);
+const body = mesh(alongX(tunnel(HW, SIDE_H), L - .3), GREY, 'Body'); body.position.x = -L/2 + .3; box.add(body);
 // rolled rear hem and the door: a slightly larger arch, its own seam showing against the body
-const hem = mesh(alongX(tunnel(HW + .08, SIDE_H + .04), .25), STEEL2, 'RearHem'); hem.position.set(L/2 - .25, -.04, 0); box.add(hem);
+const hem = mesh(alongX(tunnel(HW + .08, SIDE_H + .04), .25), GREY2, 'RearHem'); hem.position.set(L/2 - .25, -.04, 0); box.add(hem);
 const door = new T.Group(); door.name = 'Door'; door.position.set(-L/2 + .3, -.06, 0); box.add(door);
-door.add(mesh(alongX(tunnel(HW + .12, SIDE_H + .06), .2), STEEL, 'DoorPlate')); door.children[0].position.x = -.24;
+door.add(mesh(alongX(tunnel(HW + .12, SIDE_H + .06), .2), GREY, 'DoorPlate')); door.children[0].position.x = -.24;
 // raised arched panel pressed into the door, and the pull at the top
-const panel = mesh(alongX(tunnel(2.5, 3.6, 6), .08), STEEL, 'DoorPanel'); panel.position.set(-.31, 1.2, 0); door.add(panel);
-const pull = mesh(new T.BoxGeometry(.5, .45, 1.3), STEEL2, 'DoorPull'); pull.position.set(-.42, SIDE_H + HW - .25, 0); door.add(pull);
+const panel = mesh(alongX(tunnel(2.5, 3.6, 6), .08), GREY, 'DoorPanel'); panel.position.set(-.31, 1.2, 0); door.add(panel);
+const pull = mesh(new T.BoxGeometry(.5, .45, 1.3), GREY2, 'DoorPull'); pull.position.set(-.42, SIDE_H + HW - .25, 0); door.add(pull);
 // a stiffening rib pressed along each side, and the screws that hold the floor
 for (const sz of [1, -1]){
   // on the flag side the rib stops short of the cache, so the tub's pads sit on flat steel
   const r0 = -7, r1 = sz > 0 ? 3.7 : 7.8;
-  const rib = mesh(new T.BoxGeometry(r1 - r0, .22, .08), STEEL2, 'Rib'); rib.position.set((r0 + r1)/2, 1.25, sz*(HW + .03)); box.add(rib);
-  for (const sx of [-6.6, -2.2, 2.2, 6.6]){ const s = mesh(new T.CylinderGeometry(.13, .13, .08, 6), STEEL2, 'Screw'); s.rotation.x = Math.PI/2; s.position.set(sx, .45, sz*(HW + .03)); box.add(s); }
+  const rib = mesh(new T.BoxGeometry(r1 - r0, .22, .08), GREY2, 'Rib'); rib.position.set((r0 + r1)/2, 1.25, sz*(HW + .03)); box.add(rib);
+  for (const sx of [-6.6, -2.2, 2.2, 6.6]){ const s = mesh(new T.CylinderGeometry(.13, .13, .08, 6), GREY2, 'Screw'); s.rotation.x = Math.PI/2; s.position.set(sx, .45, sz*(HW + .03)); box.add(s); }
 }
 
 // ---------- the red flag high on the +z side, on the roof's shoulder: pivot near the door, the blade toward the rear ----------
