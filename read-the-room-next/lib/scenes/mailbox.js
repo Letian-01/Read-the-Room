@@ -203,7 +203,7 @@ function pose(){
   // first the four latches flip open, then the lid lifts off and tips aside
   const a = ease(Math.min(1, lidT/.45)), b = ease(Math.max(0, (lidT - .45)/.55));
   latches.forEach(h=>{ h.rotation.y = -a*1.9; });
-  lid.position.set(b*.6, 0, b*2.4); lid.rotation.set(0, -b*.55, b*.08);
+  lid.position.set(-b*.6, 0, b*2.4); lid.rotation.set(0, b*.55, -b*.08);   // swings out to the left
   // raised, the flag swings upright and stands plumb instead of leaning with the roof
   const f = ease(flagT); flag.rotation.z = f*Math.PI/2; flagMount.rotation.x = -FLAG_TILT*(1 - f);
 }
