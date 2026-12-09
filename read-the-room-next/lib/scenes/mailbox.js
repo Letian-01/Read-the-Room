@@ -44,7 +44,7 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
 // ---------- materials ----------
 const STEEL = new T.MeshPhongMaterial({ color: 0x080808, specular: 0x5a5a5a, shininess: 34, flatShading: true, name: 'BlackSteel' });
 const STEEL2 = new T.MeshPhongMaterial({ color: 0x050505, specular: 0x404040, shininess: 30, flatShading: true, name: 'BlackTrim' });
-// the box itself is light grey painted steel (the user's call); post, bracket and flag hardware stay black
+// the box, post and bracket are light grey painted steel (the user's call); only the flag hardware stays black
 const GREY = new T.MeshPhongMaterial({ color: 0x9c9c9a, specular: 0x4a4a4a, shininess: 34, flatShading: true, name: 'GreySteel' });
 const GREY2 = new T.MeshPhongMaterial({ color: 0x80807e, specular: 0x3a3a3a, shininess: 30, flatShading: true, name: 'GreyTrim' });
 const RED = new T.MeshPhongMaterial({ color: 0xd8282a, specular: 0x552222, shininess: 26, flatShading: true, name: 'Flag' });
@@ -116,10 +116,10 @@ const flag = new T.Group(); flag.name = 'Flag'; flagMount.add(flag);
 // ---------- post and mounting bracket ----------
 // shortened by the user: the post stops just under the bracket, so its height follows the floor height Y0
 const POST = Y0 - 2.4;
-const post = mesh(new T.CylinderGeometry(1.3, 1.3, POST, 8), STEEL, 'Post'); post.position.y = POST/2; model.add(post);
-const sleeve = mesh(new T.CylinderGeometry(1.4, 1.4, .7, 8), STEEL2, 'PostJoint'); sleeve.position.y = POST*.43; model.add(sleeve);
-const collar = mesh(new T.CylinderGeometry(2.1, 1.42, 2.2, 8), STEEL2, 'Collar'); collar.position.y = Y0 - 1.35; model.add(collar);
-const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), STEEL2, 'Saddle'); saddle.position.y = Y0 - .15; model.add(saddle);
+const post = mesh(new T.CylinderGeometry(1.3, 1.3, POST, 8), GREY, 'Post'); post.position.y = POST/2; model.add(post);
+const sleeve = mesh(new T.CylinderGeometry(1.4, 1.4, .7, 8), GREY2, 'PostJoint'); sleeve.position.y = POST*.43; model.add(sleeve);
+const collar = mesh(new T.CylinderGeometry(2.1, 1.42, 2.2, 8), GREY2, 'Collar'); collar.position.y = Y0 - 1.35; model.add(collar);
+const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), GREY2, 'Saddle'); saddle.position.y = Y0 - .15; model.add(saddle);
 
 // ---------- the geocache: a clear snap-lid tub stuck to the side near the rear ----------
 // Its own group: origin on the tub's back face, x along the mailbox, y up, z out from the wall.
