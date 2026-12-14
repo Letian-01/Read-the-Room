@@ -1,6 +1,7 @@
 // coaster scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
 import { pixelMat } from './lowpoly';
+import { asReal, realize, spring } from './real';
 
 export function initCoaster(T) {
 
@@ -11,7 +12,7 @@ const ATLAS_SRC = '/textures/coaster-atlas.png';
 const R = {"coaster_top": [0, 0, 96, 96], "meter_face": [97, 0, 48, 48], "pole": [146, 0, 16, 48], "bill": [0, 150, 160, 80], "coaster_bottom": [0, 97, 32, 32], "meter_metal": [33, 97, 32, 32], "clamp": [66, 97, 32, 32], "dial": [99, 97, 32, 32], "glass": [162, 150, 40, 40], "pick": [244, 150, 6, 32], "dome": [174, 97, 48, 24], "collar": [223, 97, 32, 16], "liquid": [203, 150, 20, 20], "olive": [224, 150, 12, 12], "coaster_side": [34, 130, 96, 8], "pimento": [237, 150, 6, 6], "slot": [140, 130, 8, 8], "coin": [151, 125, 24, 24], "coin_edge": [177, 125, 24, 4]};                       // name -> [x, y, w, h] in sheet pixels
 const AW = 256, AH = 256;
 const atlas = new T.TextureLoader().load(ATLAS_SRC);
-atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding;
+atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding; atlas.userData.atlas = true;
 // pixel rect -> uv rect, inset half a texel so neighbours never bleed in
 const uvr = (n)=>{ const [x,y,w,h] = R[n]; return [(x+.5)/AW, 1-(y+h-.5)/AH, (x+w-.5)/AW, 1-(y+.5)/AH]; };
 // remap a geometry's own 0..1 UVs into sheet rects, per material group (box faces, cylinder side/caps)
@@ -42,11 +43,16 @@ const PX = { map: atlas, tex: [AW, AH] };
 const P_SOLID = pixelMat(T, { ...PX, name: 'AtlasPixel' });
 const P_CLEAR = pixelMat(T, { ...PX, transparent: true, side: T.DoubleSide, depthWrite: false, name: 'AtlasGlassPixel' });
 const P_LIQ = pixelMat(T, { ...PX, transparent: true, opacity: .6, side: T.DoubleSide, depthWrite: false, name: 'AtlasLiquidPixel' });
-const part = (geo, rects, m=SOLID)=> new T.Mesh(uv(geo, rects), m);
+// realistic style: each part gets the physical material its atlas cells stand for
+const KIND = { coaster_top:'vinyl', coaster_bottom:'vinyl', coaster_side:'vinyl', glass:'glass', liquid:'liquid', pick:'wood',
+  olive:'food', pimento:'food', meter_metal:'paint', pole:'paint', collar:'paint', clamp:'metal', dial:'paint', dome:'clearplastic',
+  meter_face:'paint', slot:'metal', bill:'paper', coin:'coin', coin_edge:'coin' };
+const kindOf = (rects)=>{ const r = [].concat(rects); return KIND[r.find(n=>n !== 'meter_metal') || r[0]] || 'paint'; };
+const part = (geo, rects, m=SOLID)=> new T.Mesh(uv(geo, rects), asReal(T, m, kindOf(rects)));
 
 // ---------- scene ----------
 const view = document.getElementById('coaster-view');
-const renderer = new T.WebGLRenderer({antialias:false, alpha:true, preserveDrawingBuffer:true});
+const renderer = new T.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
 renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xffffff), 0);
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
@@ -81,7 +87,7 @@ const PAINT_MASK = "0,0,0,0,0,12vwzoefjlykjgcnpc,25rtzcsv37x52wpbpc,4bjnyplq6fua
   }
   const eg = new T.BufferGeometry();
   eg.setAttribute('position', new T.Float32BufferAttribute(pos,3)); eg.setAttribute('uv', new T.Float32BufferAttribute(uvs,2)); eg.computeVertexNormals();
-  const emboss = new T.Mesh(eg, P_SOLID); emboss.name = 'RaisedPaint'; model.add(emboss);
+  const emboss = new T.Mesh(eg, asReal(T, P_SOLID, 'roadpaint')); emboss.name = 'RaisedPaint'; model.add(emboss);
 }
 
 // ---------- martini glass: 6-sided lathe ----------
@@ -144,12 +150,12 @@ function clink(){ try {                                    // tiny synthesised c
     o.type = f > 1000 ? 'triangle' : 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t+d); g.gain.exponentialRampToValueAtTime(f>1000?.08:.05, t+d+.005);
     g.gain.exponentialRampToValueAtTime(.0001, t+d+len); o.connect(g).connect(actx.destination); o.start(t+d); o.stop(t+d+len+.02); }); } catch(e){} }
 function insertCoin(){
-  const m = new T.Mesh(coinGeo, SOLID); m.name = 'Coin'; meter.add(m);
+  const m = new T.Mesh(coinGeo, asReal(T, SOLID, 'coin')); m.castShadow = true; m.name = 'Coin'; meter.add(m);
   coins.push({ m, s: performance.now() }); clink();
 }
 function stepCoins(now){
   for (let i = coins.length-1; i >= 0; i--){ const c = coins[i], k = (now - c.s)/650;
-    if (k >= 1){ meter.remove(c.m); coins.splice(i,1); paid++; clunk = now;
+    if (k >= 1){ meter.remove(c.m); coins.splice(i,1); paid++; clunk = now; ROCK.v += .9; SLOSH.v += .5;
       if (coinBtn) coinBtn.textContent = 'Insert coin · $' + (paid*.25).toFixed(2); continue; }
     // hover in front, then slide flat into the slot
     const a = Math.min(1, k/.45), b = Math.max(0, (k-.45)/.55), e = b*b;
@@ -157,8 +163,12 @@ function stepCoins(now){
     c.m.rotation.set(0, (1-a)*4, 0); c.m.visible = c.m.position.z > SLOT.z - .3;
   }
   // little shake of the meter when a coin lands
-  const q = Math.max(0, 1 - (now - clunk)/260); meter.rotation.z = Math.sin(q*18)*.02*q;
+  // the meter rocks on its clamp and the drink sloshes, then both settle (damped springs)
+  const dt = Math.min(.05, (now - (stepCoins.last || now))/1000); stepCoins.last = now;
+  meter.rotation.z = spring(ROCK, 0, dt, 260, 7);
+  spring(SLOSH, 0, dt, 70, 2.2); surf.rotation.set(-Math.PI/2 + SLOSH.x, 0, 0); surf.rotation.y = SLOSH.x*.6;
 }
+const ROCK = { x: 0, v: 0 }, SLOSH = { x: 0, v: 0 };
 if (coinBtn) coinBtn.addEventListener('click', insertCoin);
 
 // ---------- camera views + controls ----------
@@ -192,7 +202,7 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
   const bw = renderer.domElement.width, bh = renderer.domElement.height; rt.setSize(bw,bh); post.uniforms.uRes.value.set(bw,bh);
   SNAP.value.set(lofi ? bw/2 : 4096, lofi ? bh/2 : 4096); post.uniforms.uOn.value = lofi ? 1 : 0;
   renderer.domElement.classList.toggle('px', lofi); cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
-function draw(){ renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(null); renderer.render(pScene,pCam); }
+function draw(){ if (!lofi){ renderer.render(scene,cam); return; } renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(null); renderer.render(pScene,pCam); }
 const ro = new ResizeObserver(size); ro.observe(view);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reduce){ spin = false; document.getElementById('coaster-spin').setAttribute('aria-pressed','false'); }
@@ -204,6 +214,7 @@ function loop(now){
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   stepCoins(now); ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
 }
+realize(T, renderer, scene, { unit: .4, ground: 0 });
 document.getElementById('coaster-load').remove(); size(); requestAnimationFrame(loop);
 
 // ---------- click the meter to insert a coin ----------
@@ -225,7 +236,7 @@ sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb,
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{
-  coins.splice(0).forEach(c=>meter.remove(c.m)); paid = 0; clunk = 0; meter.rotation.z = 0;
+  coins.splice(0).forEach(c=>meter.remove(c.m)); paid = 0; clunk = 0; meter.rotation.z = 0; ROCK.x = ROCK.v = SLOSH.x = SLOSH.v = 0; surf.rotation.set(-Math.PI/2, 0, 0);
   if (coinBtn) coinBtn.textContent = 'Insert coin';
   glass.visible = true; press(gb, true);
   if (tween) tween.s = -1e9;

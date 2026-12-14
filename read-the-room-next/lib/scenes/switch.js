@@ -1,5 +1,7 @@
 // switch scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
+import { asReal, realize, spring } from './real';
+
 export function initSwitch(T) {
 
 // T is three.js plus OrbitControls, passed in by the component
@@ -8,7 +10,7 @@ const SD = {"rects": {"plate_front": [0, 0, 150, 252], "recess": [151, 0, 32, 64
 
 // ---------- one texture sheet ----------
 const atlas = new T.TextureLoader().load('/textures/switch-atlas.png');
-atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding;
+atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding; atlas.userData.atlas = true;
 function uvr(n){ let fu = false, fv = false;            // '~' mirrors u, '^' flips v
   while ('~^'.includes(n[0])){ if (n[0]==='~') fu = true; else fv = true; n = n.slice(1); }
   const [x,y,w,h] = R[n]; let r = [(x+.5)/AW, 1-(y+h-.5)/AH, (x+w-.5)/AW, 1-(y+.5)/AH];
@@ -26,7 +28,8 @@ function uv(geo, rects){
   geo.clearGroups(); return geo;
 }
 const SOLID = new T.MeshLambertMaterial({map:atlas, name:'Atlas'});
-const part = (geo, rects)=> new T.Mesh(uv(geo, rects), SOLID);
+// realistic style: a glossy moulded plastic plate and lever, with metal screws
+const part = (geo, rects)=> new T.Mesh(uv(geo, rects), asReal(T, SOLID, [].concat(rects).includes('screw') ? 'metal' : 'plastic'));
 
 // ---------- scene ----------
 const view = document.getElementById('switch-view');
@@ -101,7 +104,8 @@ function setGlow(v){ glow = v; glowMat.opacity = v; glowLight.intensity = .45*v;
 
 // ---------- mode state ----------
 const DOWN = 52, UP = -52, deg = Math.PI/180;
-let mode = 'light', ang = UP, goal = UP;
+let mode = 'light', ang = UP, goal = UP, stage = null;
+const LS = { x: UP, v: 0 };   // the lever on a spring: it snaps over and bounces on its stop
 const rootEl = document.documentElement;
 function setMode(m){
   mode = m; ROOT_MODE(m); look(m);
@@ -111,7 +115,9 @@ function setMode(m){
 function look(m){
   goal = m === 'dark' ? DOWN : UP;
   view.classList.toggle('dark', m === 'dark');
-  hemi.intensity = m === 'dark' ? .03 : .78; sun.intensity = m === 'dark' ? .012 : .42; rim.intensity = m === 'dark' ? .01 : .2;
+  const k = m === 'dark' ? .04 : .9;   // realistic stage: the scene's lights are scaled down a little (see realize)
+  hemi.intensity = m === 'dark' ? .03*k : .78*k; sun.intensity = m === 'dark' ? .012 : 1.1; rim.intensity = m === 'dark' ? .01 : .2*k;
+  stage?.setEnv(m === 'dark' ? .03 : 1);
   glowGoal = m === 'dark' ? 1 : 0;
 }
 function ROOT_MODE(m){ rootEl.setAttribute('data-theme', m); }
@@ -137,9 +143,18 @@ function loop(now){
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   if (glow !== glowGoal){ const step = glowGoal > glow ? dt*.9 : dt*5; setGlow(glowGoal > glow ? Math.min(glowGoal, glow+step) : Math.max(glowGoal, glow-step)); }
-  if (Math.abs(goal-ang) > .05){ ang += (goal-ang)*Math.min(1, dt*(reduce?60:14)); lev.rotation.x = ang*deg; }
+  if (reduce){ if (Math.abs(goal-ang) > .05){ ang += (goal-ang)*Math.min(1, dt*60); lev.rotation.x = ang*deg; } }
+  else if (Math.abs(goal - LS.x) > .02 || Math.abs(LS.v) > .02){
+    // over-centre toggle: a stiff spring snaps it across, and it can't pass the stop, so it bounces back off it
+    ang = spring(LS, goal, dt, 900, 16);
+    if (Math.abs(ang) > Math.abs(goal) && Math.sign(ang) === Math.sign(goal)){ LS.x = ang = goal + (goal - ang)*.3; LS.v *= -.35; }
+    lev.rotation.x = ang*deg; }
   ctr.update(); draw(); requestAnimationFrame(loop);
 }
+// a wall behind the plate takes its shadow; the glow print stays unlit
+stage = realize(T, renderer, scene, { unit: .53, ground: false, wall: -DEP - 2*BT - .01 });
+glowMesh.castShadow = glowMesh.receiveShadow = false;
+look(mode);
 document.getElementById('switch-load').remove(); size(); requestAnimationFrame(loop);
 
 // ---------- click the switch to flip it ----------
@@ -164,9 +179,9 @@ sbtn.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn.setAt
 // The site theme itself is left alone.
 window.addEventListener('rtr-reset', (e)=>{
   const m = e.detail?.shop ? 'light' : mode; look(m);
-  ang = goal; lev.rotation.x = ang*deg; setGlow(glowGoal);
+  ang = goal; LS.x = goal; LS.v = 0; lev.rotation.x = ang*deg; setGlow(glowGoal);
   if (tween) tween.s = -1e9;
 });
-window.__switch = { scene, model, cam, ctr, renderer, draw, V, go, size, setMode, setGlow, setSpin:(v)=>{ctr.autoRotate=v;}, setAngle:(a)=>{ ang = goal = a; lev.rotation.x = a*deg; }, hemi, sun };
+window.__switch = { scene, model, cam, ctr, renderer, draw, V, go, size, setMode, setGlow, setSpin:(v)=>{ctr.autoRotate=v;}, setAngle:(a)=>{ ang = goal = a; LS.x = a; LS.v = 0; lev.rotation.x = a*deg; }, hemi, sun };
 
 }

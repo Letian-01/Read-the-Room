@@ -7,6 +7,7 @@
 // all the light and shade is painted on as coloured pixels, over a small pixelated forecast print.
 // Units are inches; the handle's lowest point is near y = 0 and the tip at y = 37.
 import { pixelMat, matte } from './lowpoly';
+import { realize, smooth, spring as springStep } from './real';
 
 export function initUmbrella(T) {
 const ROOT = document.getElementById('p-umbrella');
@@ -14,9 +15,9 @@ const view = document.getElementById('umbrella-view');
 
 // ---------- the forecast print: painted large, shrunk to texel size ----------
 const canvas = (w, h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.encoding = T.sRGBEncoding; return t; };
+const nearest = (t)=>smooth(T, t);
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
-const S = 2048, PBig = canvas(S, S), PSmall = canvas(768, 768), printMap = nearest(new T.CanvasTexture(PSmall));
+const S = 2048, PBig = canvas(S, S), PSmall = canvas(2048, 2048), printMap = nearest(new T.CanvasTexture(PSmall));
 const GORES = 8, WEDGE = 2*Math.PI/GORES, TIP = S*.49;   // a rib tip sits TIP px from the print's centre
 
 const NAVY = '#1c2a3e', TILE = '#26374f', EDGE = '#3a4f6d', INK = '#f7f7f7', DIM = '#9fb3cc', SKY = '#6da0c6', SUN = '#f2c94c';
@@ -290,14 +291,19 @@ const sb = document.getElementById('umbrella-spin'); sb.setAttribute('aria-press
 
 // ---------- open / close: eased toward the target ----------
 let openGoal = 1, openT = 1;
+const OS = { x: 1, v: 0 };   // the canopy's spring
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1, (now - tween.s)/700), e = ease(k);
     cam.position.lerpVectors(tween.p0, tween.p, e); ctr.target.lerpVectors(tween.t0, tween.t, e); if (k === 1) tween = null; }
-  if (openT !== openGoal){ openT = openGoal > openT ? Math.min(openGoal, openT + 1/50) : Math.max(openGoal, openT - 1/50); build(ease(openT)); }
+  // the canopy has weight: it pops open past taut and bounces back, and closing it settles with a small sway
+  const dt = Math.min(.05, (now - (loop.t || now))/1000); loop.t = now;
+  if (Math.abs(OS.x - openGoal) > 1e-3 || Math.abs(OS.v) > 1e-3){ openT = springStep(OS, openGoal, dt, openGoal ? 70 : 40, openGoal ? 11 : 9); build(Math.max(0, Math.min(1.05, openT))); }
   ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
 }
-size(); build(1); requestAnimationFrame(loop);
+size(); build(1);
+realize(T, renderer, scene, { unit: 1, ground: false, lights: null });
+requestAnimationFrame(loop);
 
 // ---------- buttons, and clicks on the canopy ----------
 const press = (el, on)=>el.setAttribute('aria-pressed', on);
@@ -306,7 +312,7 @@ const setOpen = (on)=>{ if (on && !openGoal) paintPrint(); openGoal = on ? 1 : 0
 openBtn.addEventListener('click', ()=>setOpen(!openGoal));
 // like the default view, the umbrella is open again whenever the shop or its page is opened
 // (after every tab change, see RESET_EVENT in useThree), with no easing
-window.addEventListener('rtr-reset', ()=>{ setOpen(true); openT = 1; build(1); if (tween) tween.s = -1e9; });
+window.addEventListener('rtr-reset', ()=>{ setOpen(true); openT = 1; OS.x = 1; OS.v = 0; build(1); if (tween) tween.s = -1e9; });
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click', ()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x, x === b)); go(b.dataset.v); }));
 sb.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });

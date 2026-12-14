@@ -7,6 +7,7 @@
 // all the light and shade is painted on as coloured pixels, and the paper textures are pixelated.
 // Units are inches; the ground is y = 0. The door faces -x, the flag side faces +z.
 import { pixelMat, matte } from './lowpoly';
+import { realize, smooth, spring } from './real';
 
 export function initMailbox(T) {
 const ROOT = document.getElementById('p-mailbox');
@@ -14,12 +15,12 @@ const view = document.getElementById('mailbox-view');
 
 // ---------- textures: painted large, shrunk to texel size ----------
 const canvas = (w, h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.encoding = T.sRGBEncoding; return t; };
+const nearest = (t)=>smooth(T, t);
 function shrink(big, small){ const x = small.getContext('2d'); x.imageSmoothingQuality = 'high'; x.clearRect(0, 0, small.width, small.height); x.drawImage(big, 0, 0, small.width, small.height); }
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
 
 // the lid sticker: white label, "Unsubscribe" in black, reading left to right on the landscape lid
-const LBig = canvas(640, 256), LSmall = canvas(100, 40), labelMap = nearest(new T.CanvasTexture(LSmall));
+const LBig = canvas(640, 256), LSmall = canvas(640, 256), labelMap = nearest(new T.CanvasTexture(LSmall));
 function paintLabel(){
   const x = LBig.getContext('2d');
   x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 640, 256);
@@ -32,7 +33,7 @@ function paintLabel(){
   shrink(LBig, LSmall); labelMap.needsUpdate = true;
 }
 // the slip inside: a geocache-style log sheet, a heading bar and ruled lines
-const SBig = canvas(240, 320), SSmall = canvas(18, 24), slipMap = nearest(new T.CanvasTexture(SSmall));
+const SBig = canvas(240, 320), SSmall = canvas(240, 320), slipMap = nearest(new T.CanvasTexture(SSmall));
 { const x = SBig.getContext('2d');
   x.fillStyle = '#f1f0ea'; x.fillRect(0, 0, 240, 320);
   x.fillStyle = '#333333'; x.fillRect(24, 24, 150, 22);
@@ -197,6 +198,7 @@ const sb = document.getElementById('mailbox-spin'); sb.setAttribute('aria-presse
 
 // ---------- lid and flag: eased toward their targets ----------
 let lidGoal = 0, lidT = 0, flagGoal = 0, flagT = 0;
+const FS = { x: 0, v: 0 };   // the flag's swing (0 down, 1 up)
 const ease = (k)=>k < .5 ? 2*k*k : 1 - ((-2*k + 2)**2)/2;
 function pose(){
   // first the four latches flip open, then the lid lifts off and tips aside
@@ -204,17 +206,23 @@ function pose(){
   latches.forEach(h=>{ h.rotation.y = -a*1.9; });
   lid.position.set(-b*.6, 0, b*2.4); lid.rotation.set(0, b*.55, -b*.08);   // swings out to the left
   // raised, the flag swings upright and stands plumb instead of leaning with the roof
-  const f = ease(flagT); flag.rotation.z = f*Math.PI/2; flagMount.rotation.x = -FLAG_TILT*(1 - f);
+  const f = flagT; flag.rotation.z = f*Math.PI/2; flagMount.rotation.x = -FLAG_TILT*(1 - f);
 }
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1, (now - tween.s)/700), e = ease(k);
     cam.position.lerpVectors(tween.p0, tween.p, e); ctr.target.lerpVectors(tween.t0, tween.t, e); if (k === 1) tween = null; }
-  const step = 1/45;
+  const step = 1/45, dt = Math.min(.05, (now - (loop.t || now))/1000); loop.t = now;
   if (lidT !== lidGoal){ lidT = lidGoal > lidT ? Math.min(lidGoal, lidT + step) : Math.max(lidGoal, lidT - step); pose(); }
-  if (flagT !== flagGoal){ flagT = flagGoal > flagT ? Math.min(flagGoal, flagT + step*1.6) : Math.max(flagGoal, flagT - step*1.6); pose(); }
+  // the flag has weight: raised, it swings up past plumb and wobbles to rest on its spring;
+  // lowered, it drops under gravity and bounces off the roof before it settles
+  if (Math.abs(FS.x - flagGoal) > 1e-3 || Math.abs(FS.v) > 1e-3){
+    if (flagGoal){ spring(FS, 1, dt, 90, 7); }
+    else { FS.v -= 14*dt; FS.x += FS.v*dt; if (FS.x <= 0){ FS.x = 0; FS.v = Math.abs(FS.v) > .6 ? -FS.v*.35 : 0; } }
+    flagT = FS.x; pose(); }
   ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
 }
+realize(T, renderer, scene, { unit: 1, ground: 0, lights: null });
 size(); pose(); requestAnimationFrame(loop);
 
 // ---------- buttons, and clicks on the model ----------
@@ -242,7 +250,7 @@ renderer.domElement.addEventListener('pointerup', e=>{
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{
-  setLid(false); setFlag(false); lidT = flagT = 0; pose();
+  setLid(false); setFlag(false); lidT = flagT = 0; FS.x = FS.v = 0; pose();
   if (tween) tween.s = -1e9;
 });
 

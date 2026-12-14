@@ -6,6 +6,8 @@
 //   src:    artwork, 724 x 447
 //   paint:  (ctx) => draw extra marks over the artwork, in artwork pixels
 //   onPick: (u, v) => a click on the printed top, in artwork pixels
+import { asReal, realize, smooth, spring } from './real';
+
 export function createPlushMat(T, { key, src, paint, onPick }) {
 
 const ROOT = document.getElementById('p-' + key);
@@ -14,13 +16,13 @@ const ROOT = document.getElementById('p-' + key);
 let seed = 7;
 const rnd = ()=>{ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const canvas = (w,h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.encoding = T.sRGBEncoding; return t; };
+const nearest = (t)=>smooth(T, t);
 // shrink a big canvas into a small one; NearestFilter then shows those texels as hard pixels
 function shrink(big, small){ const x = small.getContext('2d'); x.imageSmoothingQuality = 'high'; x.clearRect(0,0,small.width,small.height); x.drawImage(big, 0, 0, small.width, small.height); }
 
 const PW = 724, PH = 447;
 const art = new Image(); art.src = src;
-const big = canvas(PW, PH), small = canvas(320, 198);
+const big = canvas(PW, PH), small = canvas(PW, PH);   // realistic style: the print at full size
 const topMap = nearest(new T.CanvasTexture(small));
 function paintTop(){
   const x = big.getContext('2d');
@@ -42,7 +44,7 @@ paintTop();
 function pileTex(){
   const c = canvas(256, 32), x = c.getContext('2d'); x.fillStyle = '#ecebe8'; x.fillRect(0, 0, 256, 32);
   seed = 3; for (let i = 0; i < 700; i++){ x.fillStyle = rnd() < .5 ? '#d4d2cd' : '#fbfbfa'; x.fillRect(rnd()*256, rnd()*28, 2 + rnd()*3, 3 + rnd()*5); }
-  const s = canvas(128, 12); shrink(c, s); fluff(s); return nearest(new T.CanvasTexture(s));
+  fluff(c); return nearest(new T.CanvasTexture(c));
 }
 // fur mask: one random value per texel, clumped a little so tufts stand together
 function furTex(w, h){
@@ -51,25 +53,26 @@ function furTex(w, h){
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++){
     const v = Math.min(1, .55*rnd() + .55*clump[((j/3)|0)*cw + ((i/3)|0)]) * 255, o = (j*w + i)*4;
     a[o] = a[o+1] = a[o+2] = v; a[o+3] = 255; }
-  x.putImageData(d, 0, 0); const t = new T.CanvasTexture(c); t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; return t;
+  x.putImageData(d, 0, 0); return smooth(T, new T.CanvasTexture(c), false);
 }
 function rubberTex(){
   const c = canvas(128, 128), x = c.getContext('2d'); x.fillStyle = '#8f8d89'; x.fillRect(0, 0, 128, 128);
   x.fillStyle = '#a3a19c'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++){ x.beginPath(); x.arc(8 + i*16, 8 + j*16, 4, 0, 7); x.fill(); }
-  const s = canvas(32, 32); shrink(c, s); const t = nearest(new T.CanvasTexture(s)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 3); return t;
+  const t = nearest(new T.CanvasTexture(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 3); return t;
 }
 
 const SNAP = { value: new T.Vector2(160,120) };
 function snap(m){ m.onBeforeCompile = sh=>{ sh.uniforms.uSnap = SNAP;
   sh.vertexShader = 'uniform vec2 uSnap;\n' + sh.vertexShader.replace('#include <project_vertex>',
    '#include <project_vertex>\n vec2 sp = gl_Position.xy / gl_Position.w; sp = floor(sp * uSnap + .5) / uSnap; gl_Position.xy = sp * gl_Position.w;'); }; return m; }
-const TOP = snap(new T.MeshLambertMaterial({map:topMap, name:'MatPrint'}));
-const SIDE = snap(new T.MeshLambertMaterial({map:pileTex(), name:'MatPile'}));
-const RUB = snap(new T.MeshLambertMaterial({map:rubberTex(), name:'MatBacking'}));
+// realistic style: plush pile with a soft sheen, and a latex backing
+const TOP = asReal(T, new T.MeshLambertMaterial({map:topMap, name:'MatPrint'}), 'fur');
+const SIDE = asReal(T, new T.MeshLambertMaterial({map:pileTex(), name:'MatPile'}), 'fur');
+const RUB = asReal(T, new T.MeshLambertMaterial({map:rubberTex(), name:'MatBacking'}), 'rubber');
 
 // ---------- scene ----------
 const view = document.getElementById(key + '-view');
-const renderer = new T.WebGLRenderer({antialias:false, alpha:true, preserveDrawingBuffer:true});
+const renderer = new T.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
 renderer.outputEncoding = T.sRGBEncoding; renderer.setClearColor(new T.Color(0xffffff), 0);
 view.prepend(renderer.domElement);
 const scene = new T.Scene();
@@ -99,7 +102,7 @@ const matMesh = new T.Mesh(matGeo, [TOP, SIDE]); matMesh.name = 'PlushMat'; mode
 
 // ---------- fur: stacked shells of the top outline, each cut by the fur mask at a higher threshold ----------
 // Same print texture on every shell, so the design stays put while the pile stands up off the surface.
-const FUR = furTex(320, 198), SHELLS = 5, PILE = .07;   // one fur texel per print texel keeps the ink crisp
+const FUR = furTex(1024, 632), SHELLS = 10, PILE = .09;   // realistic style: finer strands, more shells   // one fur texel per print texel keeps the ink crisp
 const topY = TH + .06, grow = (W - BV*.4) / (W - 2*BV);
 const fur = new T.Group(); fur.name = 'Fur'; model.add(fur);
 for (let i = 1; i <= SHELLS; i++){
@@ -107,11 +110,12 @@ for (let i = 1; i <= SHELLS; i++){
   const sc = 1 + (grow - 1) * Math.min(1, k*1.6);   // lower shells creep out over the bevel, like fibres at the edge
   for (let v = 0; v < gp.count; v++){ gp.setXY(v, gp.getX(v)*sc, gp.getY(v)*sc); gu.setXY(v, (gp.getX(v) + W/2)/W, (gp.getY(v) + D/2)/D); }
   g.rotateX(-Math.PI/2);
-  const m = snap(new T.MeshLambertMaterial({ map: topMap, alphaMap: FUR, alphaTest: .4 + .45*k, side: T.DoubleSide, name: 'FurShell' + i }));
-  m.color.setScalar(.84 + .14*k);    // roots in shadow, tips catch the light
-  const shell = new T.Mesh(g, m); shell.position.y = topY - .02 + PILE * k; fur.add(shell);
+  const base = new T.MeshLambertMaterial({ map: topMap, alphaMap: FUR, alphaTest: .4 + .45*k, side: T.DoubleSide, name: 'FurShell' + i });
+  base.color.setScalar(.84 + .14*k);    // roots in shadow, tips catch the light
+  const m = asReal(T, base, 'fur');
+  const shell = new T.Mesh(g, m); shell.userData.noShadow = true; shell.userData.k = k; shell.position.y = topY - .02 + PILE * k; fur.add(shell);
 }
-TOP.color.setScalar(.78);
+TOP.color.setScalar(.78);   // the base under the pile
 // thin grey latex backing peeking out underneath
 const backEdge = new T.Mesh(new T.ExtrudeGeometry(shape, { depth: .06, bevelEnabled: false, curveSegments: 3 }), RUB);
 backEdge.rotation.x = -Math.PI/2; backEdge.scale.set(1.012, 1.012, 1); backEdge.name = 'Backing'; model.add(backEdge);
@@ -149,18 +153,24 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
   const bw = renderer.domElement.width, bh = renderer.domElement.height; rt.setSize(bw,bh); post.uniforms.uRes.value.set(bw,bh);
   SNAP.value.set(lofi ? bw/2 : 4096, lofi ? bh/2 : 4096); post.uniforms.uOn.value = lofi ? 1 : 0;
   cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
-function draw(){ renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(null); renderer.render(pScene,pCam); }
+function draw(){ if (!lofi){ renderer.render(scene,cam); return; } renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(null); renderer.render(pScene,pCam); }
 const ro = new ResizeObserver(size); ro.observe(view);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reduce){ spin = false; document.getElementById(key + '-spin').setAttribute('aria-pressed','false'); }
 ctr.autoRotate = spin;
 
+const PRESS = { x: 0, v: 0 }; let lastT = performance.now();
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
+  const dt = Math.min(.05, (now - lastT)/1000); lastT = now;
+  if (Math.abs(PRESS.x) > 1e-4 || Math.abs(PRESS.v) > 1e-4){
+    // the pile flattens under a step and springs back up, the tips first
+    spring(PRESS, 0, dt, 60, 7); fur.children.forEach(sh=>{ sh.position.y = topY - .02 + PILE*sh.userData.k*(1 - Math.min(.85, Math.max(-.3, PRESS.x))); }); }
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
 }
+realize(T, renderer, scene, { unit: 2.5, ground: 0 });
 size(); requestAnimationFrame(loop);
 
 // ---------- clicks on the printed top go to the mat's own handler (a drag is not a click) ----------
@@ -173,6 +183,7 @@ renderer.domElement.addEventListener('pointerup', e=>{
   ptr.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1); ray.setFromCamera(ptr, cam);
   const hit = ray.intersectObject(matMesh)[0];
   if (!hit || hit.face.materialIndex !== 0 || hit.face.normal.y < .5) return;
+  PRESS.v += 9;
   const u = hit.uv.x*PW, v = (1 - hit.uv.y)*PH;
   onPick(u, v);
 });
