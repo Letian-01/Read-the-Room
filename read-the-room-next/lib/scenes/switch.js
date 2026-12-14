@@ -1,6 +1,7 @@
 // switch scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
-import { asReal, realize, spring } from './real';
+import { asReal, realize, spring, creased } from './real';
+import { hiAtlas, text, loadFont } from './hiatlas';
 
 export function initSwitch(T) {
 
@@ -9,8 +10,24 @@ const ROOT = document.getElementById('p-switch');
 const SD = {"rects": {"plate_front": [0, 0, 150, 252], "recess": [151, 0, 32, 64], "lever_on": [184, 0, 32, 64], "lever_off": [151, 98, 32, 64], "plate_side": [151, 65, 32, 32], "plate_back": [184, 65, 32, 32], "screw": [217, 65, 32, 32], "lever_side": [217, 0, 32, 16], "rim": [217, 17, 16, 16]}, "glow": [5.0, 1.3, -2.43], "cover": [5.028888888888888, 1.2744444444444443, 2.4283333333333332]}, R = SD.rects, AW = 256, AH = 256;
 
 // ---------- one texture sheet ----------
-const atlas = new T.TextureLoader().load('/textures/switch-atlas.png');
-atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding; atlas.userData.atlas = true;
+// studio-real style: the sheet redrawn sharp at 8x; the words are set in Myriad either side of the screws
+// (the screws sit on the plate's centre line, 55.4 and 196.6 sheet px down)
+const SC = 8, WORD_Y = [55.4, 196.6], WORD_SIZE = 21;
+function words(x, a, b, cx, cy, s, col){
+  text(x, a, cx - 7*s, cy, WORD_SIZE*s, { col, align: 'right' }); text(x, b, cx + 7*s, cy, WORD_SIZE*s, { col, align: 'left' }); }
+const spaint = {
+  plate_front: (x, r)=>{ const s = r.s;
+    words(x, 'Light', 'Mode', r.x + 75*s, r.y + WORD_Y[0]*s, s, '#262626');
+    words(x, 'Dark', 'Mode', r.x + 75*s, r.y + WORD_Y[1]*s, s, '#dcdcda'); },
+  lever_on: (x, r)=>text(x, 'ON', r.x + 16*r.s, r.y + 15*r.s, 7*r.s, { col: '#9a9a98', track: r.s*.3 }),
+  lever_off: (x, r)=>text(x, 'OFF', r.x + 16*r.s, r.y + 15*r.s, 7*r.s, { col: '#9a9a98', track: r.s*.3 }),
+  screw: (x, r)=>{ const s = r.s, cx = r.x + 16*s, cy = r.y + 16*s;
+    const g = x.createRadialGradient(cx - 5*s, cy - 5*s, 1, cx, cy, 15*s); g.addColorStop(0, '#f4f4f2'); g.addColorStop(1, '#b9b9b6');
+    x.fillStyle = g; x.fillRect(r.x, r.y, r.w, r.h);
+    x.fillStyle = '#3a3a3a'; x.fillRect(cx - 1.6*s, r.y + 3*s, 3.2*s, r.h - 6*s); },
+  recess: (x, r)=>{ const g = x.createLinearGradient(0, r.y, 0, r.y + r.h); g.addColorStop(0, 'rgba(0,0,0,.35)'); g.addColorStop(.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); x.fillStyle = g; x.fillRect(r.x, r.y, r.w, r.h); },
+};
+const atlas = hiAtlas(T, { src: '/textures/switch-atlas.png', w: AW, h: AH, scale: SC, rects: R, paint: spaint });
 function uvr(n){ let fu = false, fv = false;            // '~' mirrors u, '^' flips v
   while ('~^'.includes(n[0])){ if (n[0]==='~') fu = true; else fv = true; n = n.slice(1); }
   const [x,y,w,h] = R[n]; let r = [(x+.5)/AW, 1-(y+h-.5)/AH, (x+w-.5)/AW, 1-(y+.5)/AH];
@@ -71,7 +88,7 @@ const plateGeo = new T.ExtrudeGeometry(sh, {depth:DEP, bevelEnabled:true, bevelT
   order.forEach(push); for (let i=sides.start;i<sides.start+sides.count;i+=3) push(i);
   plateGeo.setAttribute('position', new T.Float32BufferAttribute(pos,3)); plateGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs,2));
   plateGeo.addGroup(0, front.length*3, 0); plateGeo.addGroup(front.length*3, rest.length*3, 1); plateGeo.addGroup((front.length+rest.length)*3, sides.count, 2);
-  plateGeo.computeVertexNormals();
+  plateGeo.computeVertexNormals(); creased(plateGeo);   // studio-real style: smooth bevels, crisp edges
 }
 const plate = part(plateGeo, ['plate_front','plate_back','plate_side']); plate.name = 'WallPlate'; plate.position.z = -DEP - BT; model.add(plate);
 const FZ = 0;                                         // plate front surface sits at z = 0
@@ -94,7 +111,15 @@ const lever = part(lg, ['lever_side','lever_side','lever_off','lever_on','lever_
 
 // ---------- glow-in-the-dark print: an unlit green layer over the pale grey Dark Mode words ----------
 const [GW, GH, GY] = SD.glow;
-const glowTex = new T.TextureLoader().load('/textures/switch-glow.png'); glowTex.encoding = T.sRGBEncoding;
+// the glow print, drawn with the same words in the same place as the plate's Dark Mode, plus a soft bloom
+const GC = document.createElement('canvas'), GPX = GW/PW*150, GPY = GH/PH*252;   // the plane's size in sheet px
+GC.width = Math.round(GPX*SC); GC.height = Math.round(GPY*SC);
+const glowTex = new T.CanvasTexture(GC); glowTex.encoding = T.sRGBEncoding;
+function paintGlow(){ const x = GC.getContext('2d'); x.clearRect(0, 0, GC.width, GC.height);
+  const cx = GC.width/2, cy = (WORD_Y[1] - (252/2 + (-GY)/PH*252 - GPY/2))*SC;
+  x.shadowColor = 'rgba(125,255,90,.9)'; x.shadowBlur = 6*SC; words(x, 'Dark', 'Mode', cx, cy, SC, '#9dff7a');
+  x.shadowBlur = 0; words(x, 'Dark', 'Mode', cx, cy, SC, '#c9ffb4'); glowTex.needsUpdate = true; }
+paintGlow(); loadFont().then(paintGlow);
 const glowMat = new T.MeshBasicMaterial({map:glowTex, transparent:true, opacity:0, depthWrite:false, name:'GlowInTheDark'});
 const glowMesh = new T.Mesh(new T.PlaneGeometry(GW, GH), glowMat); glowMesh.name = 'GlowPrint';
 glowMesh.position.set(0, GY, FZ+.006); glowMesh.renderOrder = 2; model.add(glowMesh);

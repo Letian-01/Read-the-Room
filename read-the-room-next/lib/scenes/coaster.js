@@ -2,6 +2,7 @@
 // Runs once in the browser after the product markup is mounted.
 import { pixelMat } from './lowpoly';
 import { asReal, realize, spring } from './real';
+import { hiAtlas, text, roundRect, grain, loadFont } from './hiatlas';
 
 export function initCoaster(T) {
 
@@ -11,8 +12,44 @@ const ROOT = document.getElementById('p-coaster');
 const ATLAS_SRC = '/textures/coaster-atlas.png';
 const R = {"coaster_top": [0, 0, 96, 96], "meter_face": [97, 0, 48, 48], "pole": [146, 0, 16, 48], "bill": [0, 150, 160, 80], "coaster_bottom": [0, 97, 32, 32], "meter_metal": [33, 97, 32, 32], "clamp": [66, 97, 32, 32], "dial": [99, 97, 32, 32], "glass": [162, 150, 40, 40], "pick": [244, 150, 6, 32], "dome": [174, 97, 48, 24], "collar": [223, 97, 32, 16], "liquid": [203, 150, 20, 20], "olive": [224, 150, 12, 12], "coaster_side": [34, 130, 96, 8], "pimento": [237, 150, 6, 6], "slot": [140, 130, 8, 8], "coin": [151, 125, 24, 24], "coin_edge": [177, 125, 24, 4]};                       // name -> [x, y, w, h] in sheet pixels
 const AW = 256, AH = 256;
-const atlas = new T.TextureLoader().load(ATLAS_SRC);
-atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding; atlas.userData.atlas = true;
+// studio-real style: the sheet redrawn sharp at 8x (asphalt, road paint, the TIPS sign, the note, the quarter)
+const PAINT = '#f1f0ea';
+const cpaint = {
+  coaster_top: (x, r, avg)=>{
+    // asphalt: dark aggregate speckle over the grey, then the parking-bay line and PARK in road paint
+    for (let i = 0; i < 26000; i++){ const v = Math.random(); x.fillStyle = v < .5 ? `rgba(20,20,20,${Math.random()*.35})` : `rgba(235,235,230,${Math.random()*.22})`;
+      const d = r.s*(.15 + Math.random()*.45); x.fillRect(r.x + Math.random()*r.w, r.y + Math.random()*r.h, d, d); }
+    grain(x, r.x, r.y, r.w, r.h, .08, 2); },
+  coaster_bottom: (x, r)=>grain(x, r.x, r.y, r.w, r.h, .06, 2),
+  meter_face: (x, r)=>{ const s = r.s;
+    roundRect(x, r.x + 10*s, r.y + 7*s, 26*s, 16*s, 1.2*s); x.fillStyle = '#efefec'; x.fill(); x.lineWidth = .6*s; x.strokeStyle = '#8f8f8c'; x.stroke();
+    text(x, 'TIPS', r.x + 23*s, r.y + 15.5*s, 8*s, { col: '#3b3b3b', weight: 700, track: s*.4 });
+    roundRect(x, r.x + 9*s, r.y + 27*s, 28*s, 10*s, 1.5*s); x.fillStyle = '#d6d6d3'; x.fill(); x.stroke();
+    roundRect(x, r.x + 13*s, r.y + 30.5*s, 20*s, 3*s, 1.2*s); x.fillStyle = '#2b2b2b'; x.fill(); },
+  bill: (x, r)=>{ const s = r.s, X = (v)=>r.x + v*s, Y = (v)=>r.y + v*s, ink = '#3e4637';
+    x.fillStyle = '#e4e8da'; x.fillRect(r.x, r.y, r.w, r.h); grain(x, r.x, r.y, r.w, r.h, .05);
+    // guilloche-style fine lines, then the borders
+    x.strokeStyle = 'rgba(80,100,70,.16)'; x.lineWidth = .25*s;
+    for (let i = 0; i < 60; i++){ x.beginPath(); for (let u = 0; u <= 160; u += 2){ const v = 40 + Math.sin(u*.09 + i*.21)*(6 + i*.45); u ? x.lineTo(X(u), Y(v)) : x.moveTo(X(u), Y(v)); } x.stroke(); }
+    x.strokeStyle = '#6c7863'; x.lineWidth = 1.2*s; x.strokeRect(X(3.5), Y(3.5), 153*s, 73*s); x.lineWidth = .4*s; x.strokeRect(X(5.5), Y(5.5), 149*s, 69*s);
+    text(x, '20', X(12), Y(31), 19*s, { col: ink, align: 'left', base: 'alphabetic', weight: 600 });
+    text(x, 'TWENTY', X(148), Y(23), 8*s, { col: ink, align: 'right', base: 'alphabetic', weight: 600, track: .4*s });
+    text(x, 'TIP NOTE', X(11), Y(69), 7.5*s, { col: ink, align: 'left', base: 'alphabetic', weight: 600, track: .3*s });
+    text(x, '20', X(149), Y(71), 21*s, { col: ink, align: 'right', base: 'alphabetic', weight: 600 });
+    x.beginPath(); x.ellipse(X(80), Y(40), 14*s, 20*s, 0, 0, 7); x.fillStyle = '#d9dfcc'; x.fill(); x.lineWidth = 1*s; x.strokeStyle = ink; x.stroke();
+    x.save(); x.clip(); x.fillStyle = '#6c7863'; x.beginPath(); x.arc(X(80), Y(35), 5.5*s, 0, 7); x.fill();
+    x.beginPath(); x.ellipse(X(80), Y(55), 11*s, 9*s, 0, 0, 7); x.fill(); x.restore(); },
+  coin: (x, r)=>{ const s = r.s, cx = r.x + r.w/2, cy = r.y + r.h/2;
+    const g = x.createRadialGradient(cx - 4*s, cy - 4*s, 1, cx, cy, 12*s); g.addColorStop(0, '#e6e6e3'); g.addColorStop(1, '#a9aaa8');
+    x.fillStyle = g; x.fillRect(r.x, r.y, r.w, r.h);
+    x.beginPath(); x.arc(cx, cy, 10.5*s, 0, 7); x.lineWidth = .8*s; x.strokeStyle = 'rgba(0,0,0,.25)'; x.stroke();
+    text(x, '25', cx, cy + .5*s, 9*s, { col: 'rgba(60,60,60,.85)', weight: 700 }); },
+  coin_edge: (x, r)=>{ x.fillStyle = 'rgba(0,0,0,.25)'; for (let u = r.x; u < r.x + r.w; u += r.s*.6) x.fillRect(u, r.y, r.s*.25, r.h); },
+  dial: (x, r)=>{ const s = r.s; x.beginPath(); x.arc(r.x + 16*s, r.y + 16*s, 12.5*s, 0, 7); x.fillStyle = 'rgba(255,255,255,.35)'; x.fill(); x.lineWidth = s; x.strokeStyle = 'rgba(0,0,0,.2)'; x.stroke(); },
+  dome: (x, r)=>{ const s = r.s; roundRect(x, r.x + 5*s, r.y + 3*s, 38*s, 18*s, 2*s); x.fillStyle = 'rgba(255,255,255,.35)'; x.fill();
+    roundRect(x, r.x + 9*s, r.y + 6*s, 30*s, 12*s, 1.5*s); x.fillStyle = '#4a4a4a'; x.fill(); },
+};
+const atlas = hiAtlas(T, { src: ATLAS_SRC, w: AW, h: AH, scale: 8, rects: R, paint: cpaint, noGrain: ['glass', 'liquid'] });
 // pixel rect -> uv rect, inset half a texel so neighbours never bleed in
 const uvr = (n)=>{ const [x,y,w,h] = R[n]; return [(x+.5)/AW, 1-(y+h-.5)/AH, (x+w-.5)/AW, 1-(y+.5)/AH]; };
 // remap a geometry's own 0..1 UVs into sheet rects, per material group (box faces, cylinder side/caps)
@@ -71,23 +108,24 @@ coaster.position.y = TH/2; coaster.name = 'Coaster'; model.add(coaster);
 // ---------- raised road paint: the border and PARK stand proud of the board, one block per painted texel ----------
 // 96x96 mask of the painted texels on coaster_top (rows in base 36), so the blocks sit exactly on the paint.
 const PAINT_MASK = "0,0,0,0,0,12vwzoefjlykjgcnpc,25rtzcsv37x52wpbpc,4bjnyplq6fua5tenk0,8n3bxf7gcvokbmtb6o,8ddcoi3ugz6x6rq600,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfsoecusvet5fc0,83ndfsqlt254r9n8ww,83ndfrabmqzpnlrqw0,83ndfr1kamfda7exuo,83ndfra9h6vfz7pza8,83ndfsrd7pwcm0sbmo,83ndfsp8udjlya8928,83ndfqvjyphusior8g,83ndfqwer9r250w7hc,83ndfqwe53jw4smleo,83ndfqw4d4dnwb8ag0,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,83ndfl08l2pa1wmzmo,8ddcoi3ugz6x6rq600,8n3bxf7gcvokbmtb6o,4bjnyplq6fua5tenk0,25rtzcsv37x52wpbpc,12vwzoefjlykjgcnpc,0,0,0,0,0".split(',').map(r=>{ let b = 0n; for (const ch of r) b = b*36n + BigInt(parseInt(ch,36)); return b.toString(2).padStart(96,'0'); });
+// studio-real style: the road paint is a crisp decal just proud of the board, drawn at 2048 px
+// from the same bay line and lettering, instead of one raised block per texel
+const BAY = (()=>{ const row = PAINT_MASK[48], o = row.indexOf('1'); let t = 0; while (row[o + t] === '1') t++; return { o, t }; })();
 {
-  const N = 96, EH = .07, step = S/(N-1), [ax, ay] = R.coaster_top;   // texel centres span the board edge to edge
-  const on = (i,j)=> i>=0 && j>=0 && i<N && j<N && PAINT_MASK[j][i] === '1';
-  const pos = [], uvs = [];
-  const quad = (a,b,c,d,u,v)=>{ pos.push(...a,...b,...c, ...a,...c,...d); for (let k=0;k<6;k++) uvs.push(u,v); };
-  for (let j=0;j<N;j++) for (let i=0;i<N;i++){ if (!on(i,j)) continue;
-    const x0 = -S/2 + (i-.5)*step, x1 = x0 + step, z0 = -S/2 + (j-.5)*step, z1 = z0 + step, y0 = TH, y1 = TH + EH;
-    const u = (ax+i+.5)/AW, v = 1-(ay+j+.5)/AH;            // each block takes its own paint texel, top and sides
-    quad([x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],u,v);                       // top
-    if (!on(i,j+1)) quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],u,v);       // front wall
-    if (!on(i,j-1)) quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],u,v);       // back wall
-    if (!on(i+1,j)) quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],u,v);       // right wall
-    if (!on(i-1,j)) quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],u,v);       // left wall
-  }
-  const eg = new T.BufferGeometry();
-  eg.setAttribute('position', new T.Float32BufferAttribute(pos,3)); eg.setAttribute('uv', new T.Float32BufferAttribute(uvs,2)); eg.computeVertexNormals();
-  const emboss = new T.Mesh(eg, asReal(T, P_SOLID, 'roadpaint')); emboss.name = 'RaisedPaint'; model.add(emboss);
+  const PC = document.createElement('canvas'); PC.width = PC.height = 2048;
+  const paintDecal = ()=>{ const x = PC.getContext('2d'), st = PC.width/95; x.clearRect(0, 0, 2048, 2048);
+    x.strokeStyle = PAINT; x.lineWidth = BAY.t*st; const c = (BAY.o + (BAY.t - 1)/2)*st;
+    roundRect(x, c, c, 2048 - 2*c, 2048 - 2*c, (BAY.t + 3)*st); x.stroke();
+    text(x, 'PARK', 1024, 20.5*st, 16*st, { col: PAINT, weight: 700, track: st*.8 });
+    // worn edges: a few flecks of asphalt show through the paint
+    x.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 2500; i++){ x.fillStyle = `rgba(0,0,0,${Math.random()*.7})`; const d = 1 + Math.random()*3; x.fillRect(Math.random()*2048, Math.random()*2048, d, d); }
+    x.globalCompositeOperation = 'source-over'; decalTex.needsUpdate = true; };
+  const decalTex = new T.CanvasTexture(PC);
+  const decalMat = asReal(T, new T.MeshLambertMaterial({ map: decalTex, alphaTest: .35, name: 'RoadPaint' }), 'roadpaint');
+  const decal = new T.Mesh(new T.PlaneGeometry(S, S), decalMat); decal.rotation.x = -Math.PI/2; decal.position.y = TH + .006; decal.name = 'RaisedPaint';
+  decal.userData.noShadow = true; model.add(decal);
+  paintDecal(); loadFont().then(paintDecal);
 }
 
 // ---------- martini glass: 6-sided lathe ----------

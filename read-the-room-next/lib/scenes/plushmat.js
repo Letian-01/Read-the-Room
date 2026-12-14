@@ -22,10 +22,10 @@ function shrink(big, small){ const x = small.getContext('2d'); x.imageSmoothingQ
 
 const PW = 724, PH = 447;
 const art = new Image(); art.src = src;
-const big = canvas(PW, PH), small = canvas(PW, PH);   // realistic style: the print at full size
+const big = canvas(PW*2, PH*2), small = canvas(PW*2, PH*2);   // studio-real style: the print at twice the artwork's size, so the printed type is crisp
 const topMap = nearest(new T.CanvasTexture(small));
 function paintTop(){
-  const x = big.getContext('2d');
+  const x = big.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); x.imageSmoothingQuality = 'high';
   x.fillStyle = '#efefed'; x.fillRect(0, 0, PW, PH);
   if (art.complete && art.naturalWidth) x.drawImage(art, 0, 0, PW, PH);
   x.save(); paint(x); x.restore();
@@ -102,7 +102,7 @@ const matMesh = new T.Mesh(matGeo, [TOP, SIDE]); matMesh.name = 'PlushMat'; mode
 
 // ---------- fur: stacked shells of the top outline, each cut by the fur mask at a higher threshold ----------
 // Same print texture on every shell, so the design stays put while the pile stands up off the surface.
-const FUR = furTex(1024, 632), SHELLS = 10, PILE = .09;   // realistic style: finer strands, more shells   // one fur texel per print texel keeps the ink crisp
+const FUR = furTex(1448, 894), SHELLS = 10, PILE = .09;   // realistic style: finer strands, more shells   // one fur texel per print texel keeps the ink crisp
 const topY = TH + .06, grow = (W - BV*.4) / (W - 2*BV);
 const fur = new T.Group(); fur.name = 'Fur'; model.add(fur);
 for (let i = 1; i <= SHELLS; i++){

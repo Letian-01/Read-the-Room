@@ -8,6 +8,9 @@
 // Units are inches; the ground is y = 0. The door faces -x, the flag side faces +z.
 import { pixelMat, matte } from './lowpoly';
 import { realize, smooth, spring } from './real';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+// studio-real style: pressed and moulded parts have softly rounded edges, not knife-sharp boxes
+const rbox = (w, h, d)=>new RoundedBoxGeometry(w, h, d, 4, Math.min(w, h, d)*.3);
 
 export function initMailbox(T) {
 const ROOT = document.getElementById('p-mailbox');
@@ -73,7 +76,7 @@ const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.nam
 
 // ---------- the mailbox: a steel tunnel, 17" long and 7" wide, flat sides and an arched roof ----------
 const L = 17, HW = 3.5, SIDE_H = 5.5, Y0 = 34;           // length, half width, height of the flat sides, floor height
-function tunnel(hw, sh, seg = 5){                          // the profile in (z, y), floor at y = 0
+function tunnel(hw, sh, seg = 40){   // studio-real style: a smooth arch                          // the profile in (z, y), floor at y = 0
   const s = new T.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, sh);
   for (let i = 1; i <= seg; i++){ const a = i/seg*Math.PI; s.lineTo(hw*Math.cos(a), sh + hw*Math.sin(a)); }
   s.closePath(); return s;
@@ -90,13 +93,13 @@ const hem = mesh(alongX(tunnel(HW + .08, SIDE_H + .04), .25), GREY2, 'RearHem');
 const door = new T.Group(); door.name = 'Door'; door.position.set(-L/2 + .3, -.06, 0); box.add(door);
 door.add(mesh(alongX(tunnel(HW + .12, SIDE_H + .06), .2), GREY, 'DoorPlate')); door.children[0].position.x = -.24;
 // raised arched panel pressed into the door, and the pull at the top
-const panel = mesh(alongX(tunnel(2.5, 3.6, 3), .08), GREY, 'DoorPanel'); panel.position.set(-.31, 1.2, 0); door.add(panel);
-const pull = mesh(new T.BoxGeometry(.5, .45, 1.3), GREY2, 'DoorPull'); pull.position.set(-.42, SIDE_H + HW - .25, 0); door.add(pull);
+const panel = mesh(alongX(tunnel(2.5, 3.6, 40), .08), GREY, 'DoorPanel'); panel.position.set(-.31, 1.2, 0); door.add(panel);
+const pull = mesh(rbox(.5, .45, 1.3), GREY2, 'DoorPull'); pull.position.set(-.42, SIDE_H + HW - .25, 0); door.add(pull);
 // a stiffening rib pressed along each side, and the screws that hold the floor
 for (const sz of [1, -1]){
   // on the flag side the rib stops short of the cache, so the tub's pads sit on flat steel
   const r0 = -7, r1 = sz > 0 ? 3.7 : 7.8;
-  const rib = mesh(new T.BoxGeometry(r1 - r0, .22, .08), GREY2, 'Rib'); rib.position.set((r0 + r1)/2, 1.25, sz*(HW + .03)); box.add(rib);
+  const rib = mesh(rbox(r1 - r0, .22, .08), GREY2, 'Rib'); rib.position.set((r0 + r1)/2, 1.25, sz*(HW + .03)); box.add(rib);
   for (const sx of [-6.6, -2.2, 2.2, 6.6]){ const s = mesh(new T.CylinderGeometry(.13, .13, .08, 4), GREY2, 'Screw'); s.rotation.x = Math.PI/2; s.position.set(sx, .45, sz*(HW + .03)); box.add(s); }
 }
 
@@ -107,7 +110,7 @@ const flagMount = new T.Group(); flagMount.name = 'FlagMount'; flagMount.rotatio
 flagMount.position.set(-4.3, SIDE_H + (HW + .26)*Math.sin(FLAG_TILT), (HW + .26)*Math.cos(FLAG_TILT)); box.add(flagMount);
 const flag = new T.Group(); flag.name = 'Flag'; flagMount.add(flag);
 { const hub = mesh(new T.CylinderGeometry(.42, .42, .3, 6), STEEL2, 'FlagHub'); hub.rotation.x = Math.PI/2; hub.position.z = -.12; flag.add(hub);
-  const arm = mesh(new T.BoxGeometry(7.4, .5, .12), RED, 'FlagArm'); arm.position.set(3.5, 0, 0); flag.add(arm);
+  const arm = mesh(rbox(7.4, .5, .12), RED, 'FlagArm'); arm.position.set(3.5, 0, 0); flag.add(arm);
   const blade = new T.Shape(); blade.moveTo(6.6, -.25); blade.lineTo(9.3, -.25); blade.lineTo(9.3, 1.1); blade.lineTo(7.0, 1.1); blade.lineTo(6.6, .5); blade.closePath();
   const bg = new T.ExtrudeGeometry(blade, { depth: .12, bevelEnabled: false }); bg.translate(0, 0, -.06);
   flag.add(mesh(bg, RED, 'FlagBlade'));
@@ -119,7 +122,7 @@ const POST = Y0 - 2.4;
 const post = mesh(new T.CylinderGeometry(1.3, 1.3, POST, 6), GREY, 'Post'); post.position.y = POST/2; model.add(post);
 const sleeve = mesh(new T.CylinderGeometry(1.4, 1.4, .7, 6), GREY2, 'PostJoint'); sleeve.position.y = POST*.43; model.add(sleeve);
 const collar = mesh(new T.CylinderGeometry(2.1, 1.42, 2.2, 6), GREY2, 'Collar'); collar.position.y = Y0 - 1.35; model.add(collar);
-const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), GREY2, 'Saddle'); saddle.position.y = Y0 - .15; model.add(saddle);
+const saddle = mesh(rbox(9.5, .3, 5.6), GREY2, 'Saddle'); saddle.position.y = Y0 - .15; model.add(saddle);
 
 // ---------- the geocache: a clear snap-lid tub stuck to the side near the rear ----------
 // Its own group: origin on the tub's back face, x along the mailbox, y up, z out from the wall.
@@ -127,7 +130,7 @@ const saddle = mesh(new T.BoxGeometry(9.5, .3, 5.6), GREY2, 'Saddle'); saddle.po
 const CW = 7.0, CH = 4.0, CR = .5, DEPTH = 1.9, PAD = .2;
 const cache = new T.Group(); cache.name = 'UnsubscribeCache'; cache.position.set(.3, 3.85, HW + PAD); box.add(cache);
 // rounded rectangle outline, counter-clockwise
-function rr(w, h, r, seg = 1){ const p = [];
+function rr(w, h, r, seg = 12){ const p = [];   // studio-real style: round corners
   for (const [cx, cy, a0] of [[w/2 - r, h/2 - r, 0], [-w/2 + r, h/2 - r, .5], [-w/2 + r, -h/2 + r, 1], [w/2 - r, -h/2 + r, 1.5]])
     for (let i = 0; i <= seg; i++){ const a = (a0 + i/seg*.5)*Math.PI; p.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); }
   return p; }
@@ -144,10 +147,10 @@ const rrShape = (w, h, r)=>{ const s = new T.Shape(), p = rr(w, h, r); s.moveTo(
   const fl = mesh(new T.ExtrudeGeometry(ring, { depth: .1, bevelEnabled: false }), CLEAR, 'RimFlange'); fl.position.z = DEPTH - .1; fl.renderOrder = 3; cache.add(fl);
   // a nub on each wall for a latch to snap over
   for (const [x, y, w, h] of [[CW/2 + .02, 0, .12, 1.0], [-CW/2 - .02, 0, .12, 1.0], [0, CH/2 + .02, 1.8, .12], [0, -CH/2 - .02, 1.8, .12]]){
-    const n = mesh(new T.BoxGeometry(w, h, .14), CLEAR, 'LatchNub'); n.position.set(x*.985, y*.985, DEPTH - .55); n.renderOrder = 3; cache.add(n); } }
+    const n = mesh(rbox(w, h, .14), CLEAR, 'LatchNub'); n.position.set(x*.985, y*.985, DEPTH - .55); n.renderOrder = 3; cache.add(n); } }
 // four grey foam adhesive pads in the gap between tub and steel
 for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){
-  const p = mesh(new T.BoxGeometry(.85, .85, PAD), FOAM, 'AdhesivePad'); p.position.set(x*(CW*.45 - .6), y*(CH*.465 - .6), -PAD/2); cache.add(p); }
+  const p = mesh(rbox(.85, .85, PAD), FOAM, 'AdhesivePad'); p.position.set(x*(CW*.45 - .6), y*(CH*.465 - .6), -PAD/2); cache.add(p); }
 // what's inside: a folded log sheet and a stub of pencil, as in any geocache
 const slip = mesh(new T.PlaneGeometry(2.2, 2.9), SLIP, 'LogSheet'); slip.position.set(-1.2, .2, .35); slip.rotation.set(-.08, .1, Math.PI/2 + .06); slip.renderOrder = 1; cache.add(slip);
 { const pencil = new T.Group(); pencil.name = 'Pencil'; pencil.position.set(1.7, -1.1, .55); pencil.rotation.set(0, .1, Math.PI/2 - .15); cache.add(pencil);
@@ -170,8 +173,8 @@ const latches = [];
 for (const [nx, ny, span, edge] of [[1, 0, 1.3, LW/2], [-1, 0, 1.3, LW/2], [0, 1, 2.2, LH/2], [0, -1, 2.2, LH/2]]){
   const side = new T.Group(); side.rotation.z = Math.atan2(ny, nx); side.position.set(nx*edge, ny*edge, LID_Z + .2); lid.add(side);
   const hinge = new T.Group(); side.add(hinge);
-  const flap = mesh(new T.BoxGeometry(.09, span, .95), FROST, 'Latch'); flap.position.set(.05, 0, -.47); flap.renderOrder = 5; hinge.add(flap);
-  const grip = mesh(new T.BoxGeometry(.18, span*.8, .12), FROST, 'LatchGrip'); grip.position.set(.1, 0, -.88); grip.renderOrder = 5; hinge.add(grip);
+  const flap = mesh(rbox(.09, span, .95), FROST, 'Latch'); flap.position.set(.05, 0, -.47); flap.renderOrder = 5; hinge.add(flap);
+  const grip = mesh(rbox(.18, span*.8, .12), FROST, 'LatchGrip'); grip.position.set(.1, 0, -.88); grip.renderOrder = 5; hinge.add(grip);
   latches.push(hinge);
 }
 

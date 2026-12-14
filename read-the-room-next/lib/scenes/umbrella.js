@@ -184,7 +184,7 @@ const runner = mesh(new T.CylinderGeometry(.48, .48, 2.2, 6), METAL, 'Runner'); 
 const spring = mesh(new T.BoxGeometry(.16, .9, .4), METAL, 'Catch'); model.add(spring);
 
 // ---------- the canopy: eight gores between the ribs, morphed by the open amount t ----------
-const NU = 5, NV = 2;                                   // facets along a rib and across a gore
+const NU = 40, NV = 12;   // studio-real style: a smooth canopy                                   // facets along a rib and across a gore
 const STRETCH_AT = 8.6;                                 // where the stretcher meets the rib
 const rad = Math.PI/180;
 // angle of the rib from the downward shaft axis at fraction k along it: near flat at the notch, curving down to the tip

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { hiPoly } from "../lib/scenes/real";
 
 // Turntable rules for every product viewer:
 // - it is on, at the default view, whenever the shop or a product page is opened;
@@ -64,7 +65,8 @@ if (typeof window !== "undefined") {
 
 // The original scenes were written against the global THREE build with
 // OrbitControls attached, so hand them the same shape.
-const T = { ...THREE, OrbitControls: ProductControls };
+// studio-real style: every curved primitive is built smooth (see hiPoly in real.js)
+const T = { ...hiPoly(THREE), OrbitControls: ProductControls } as typeof THREE & { OrbitControls: typeof ProductControls };
 
 const started = new Set<string>();
 

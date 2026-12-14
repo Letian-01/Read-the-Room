@@ -1,6 +1,7 @@
 // blind scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
 import { asReal, realize, spring } from './real';
+import { hiAtlas, text, roundRect, grain } from './hiatlas';
 
 export function initBlind(T) {
 
@@ -13,8 +14,28 @@ document.getElementById('blind-ta').innerHTML = DATA.a.map(l=>`<li>${esc(l)}</li
 document.getElementById('blind-tb').innerHTML = DATA.b.map(l=>`<li>${esc(l)}</li>`).join('');
 
 // ---------- one texture sheet ----------
-const atlas = new T.TextureLoader().load('/textures/blind-atlas.png');
-atlas.magFilter = T.NearestFilter; atlas.minFilter = T.NearestFilter; atlas.generateMipmaps = false; atlas.encoding = T.sRGBEncoding; atlas.userData.atlas = true;
+// studio-real style: the sheet redrawn sharp at 6x, the lines set in type on each slat
+const slat = (side, i)=>(x, r, avg)=>{
+  // vinyl slat: a soft band of light along its curved crown, a little grain, and the line printed on it
+  const g = x.createLinearGradient(0, r.y, 0, r.y + r.h);
+  g.addColorStop(0, 'rgba(0,0,0,.06)'); g.addColorStop(.45, 'rgba(255,255,255,.10)'); g.addColorStop(1, 'rgba(0,0,0,.08)');
+  x.fillStyle = g; x.fillRect(r.x, r.y, r.w, r.h); grain(x, r.x, r.y, r.w, r.h, .025);
+  const t = (side === 'a' ? DATA.a : DATA.b)[i], size = r.h*.56, cx = r.x + r.w/2, cy = r.y + r.h*.53;
+  if (side === 'a'){ text(x, t, cx + r.s*.25, cy + r.s*.3, size, { col: 'rgba(0,0,0,.28)' }); text(x, t, cx, cy, size, { col: '#fbfbfa' }); }
+  else text(x, t, cx, cy, size, { col: '#1d1d1d' });
+};
+const paint = {};
+for (let i = 0; i < NS; i++){ paint['a' + i] = slat('a', i); paint['b' + i] = slat('b', i); }
+paint.headrail = (x, r)=>{ grain(x, r.x, r.y, r.w, r.h, .03);
+  const lx = r.x + 70*r.s, ly = r.y + 9*r.s, lw = 116*r.s, lh = 12*r.s;
+  roundRect(x, lx, ly, lw, lh, 1.5*r.s); x.fillStyle = 'rgba(0,0,0,.08)'; x.fill();
+  text(x, 'READ BETWEEN THE LINES', lx + lw/2, ly + lh/2 + r.s*.3, 6.2*r.s, { col: '#666', weight: 700, track: r.s*.6 }); };
+paint.cap = (x, r)=>{ x.beginPath(); x.arc(r.x + r.w/2, r.y + r.h/2, 3.2*r.s, 0, 7); x.fillStyle = 'rgba(0,0,0,.18)'; x.fill(); };
+paint.wand = (x, r)=>{ const g = x.createLinearGradient(r.x, 0, r.x + r.w, 0);
+  g.addColorStop(0, 'rgba(255,255,255,.0)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(.6, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(r.x, r.y, r.w, r.h); };
+paint.cord = (x, r)=>{ x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = r.s*.5; for (let y = r.y; y < r.y + r.h; y += r.s*1.6){ x.beginPath(); x.moveTo(r.x, y); x.lineTo(r.x + r.w, y + r.s); x.stroke(); } };
+paint.tassel = paint.cord;
+const atlas = hiAtlas(T, { src: '/textures/blind-atlas.png', w: AW, h: AH, scale: 6, rects: R, paint });
 // name, or '~name' to mirror horizontally / '^name' to flip vertically
 function uvr(n){ let fu = false, fv = false;
   while ('~^'.includes(n[0])){ if (n[0]==='~') fu = true; else fv = true; n = n.slice(1); }

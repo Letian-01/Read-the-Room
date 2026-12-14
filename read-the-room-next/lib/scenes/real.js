@@ -1,3 +1,4 @@
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // The realistic material layer (experimental style). Every model keeps its geometry, colours and
 // prints; only the surfaces change: physically based materials (MeshPhysicalMaterial) lit by real
 // lights and a studio environment, so metal and glass reflect, paint and plastic catch highlights,
@@ -259,4 +260,28 @@ export function realize(T, renderer, scene, { unit = 1, ground = 0, wall = null,
     // dim or restore the studio reflections (e.g. a room with the lights off)
     setEnv,
   };
+}
+
+// ---------- smooth, high-detail geometry ----------
+// smooth normals across shallow angles, sharp edges kept (geometry must be non-indexed)
+export function creased(geo, angle = Math.PI/5){
+  if (geo.index) return geo;
+  const n = toCreasedNormals(geo, angle).getAttribute('normal'); geo.setAttribute('normal', n); return geo;
+}
+// The scenes were modelled low-poly (few sides on every round part). In the studio-real style every
+// curved primitive gets enough segments to read as a smooth, manufactured surface, whatever count
+// the scene asks for. Boxes and planes are left as they are.
+export function hiPoly(T){
+  const at = (v, min)=>Math.max(v ?? 0, min);
+  class Cylinder extends T.CylinderGeometry { constructor(rt = 1, rb = 1, h = 1, rs = 8, hs = 1, open = false, ts = 0, tl = Math.PI*2){ super(rt, rb, h, at(rs, 48), hs, open, ts, tl); } }
+  class Cone extends T.ConeGeometry { constructor(r = 1, h = 1, rs = 8, hs = 1, open = false, ts = 0, tl = Math.PI*2){ super(r, h, at(rs, 48), hs, open, ts, tl); } }
+  class Sphere extends T.SphereGeometry { constructor(r = 1, ws = 32, hs = 16, ...rest){ super(r, at(ws, 48), at(hs, 32), ...rest); } }
+  class Lathe extends T.LatheGeometry { constructor(pts, seg = 12, ...rest){ super(pts, at(seg, 96), ...rest); } }
+  class Tube extends T.TubeGeometry { constructor(path, ts = 64, r = 1, rs = 8, closed = false){ super(path, at(ts, 96), r, at(rs, 32), closed); } }
+  class Circle extends T.CircleGeometry { constructor(r = 1, seg = 8, ...rest){ super(r, at(seg, 64), ...rest); } }
+  class Octahedron extends T.OctahedronGeometry { constructor(r = 1, detail = 0){ super(r, at(detail, 5)); } }
+  class Shape extends T.ShapeGeometry { constructor(shapes, cs = 12){ super(shapes, at(cs, 16)); } }
+  class Extrude extends T.ExtrudeGeometry { constructor(shapes, o = {}){ super(shapes, { ...o, curveSegments: at(o.curveSegments ?? 12, 16), bevelSegments: o.bevelEnabled ? at(o.bevelSegments ?? 3, 5) : o.bevelSegments }); creased(this); } }
+  return { ...T, CylinderGeometry: Cylinder, ConeGeometry: Cone, SphereGeometry: Sphere, LatheGeometry: Lathe, TubeGeometry: Tube,
+    CircleGeometry: Circle, OctahedronGeometry: Octahedron, ShapeGeometry: Shape, ExtrudeGeometry: Extrude };
 }
