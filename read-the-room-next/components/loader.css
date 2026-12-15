@@ -1,0 +1,38 @@
+/* ---------- loading screen: paper on the square grid, the footer's R in the middle ----------
+   Same grid as the footer (ink lines at 16%, one --u cell), and the logo's own colours from logo.ai: the R dark blue,
+   its door light blue with the off-white window grid; the other colourway is the greys. */
+@property --ld-tone{syntax:"<number>";inherits:true;initial-value:0}
+.ld{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;
+  --u:max(18px,calc(100vw / 40));
+  background-color:var(--c-paper,#f7f7f7);
+  background-image:linear-gradient(color-mix(in srgb,var(--c-ink,#333) 16%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,var(--c-ink,#333) 16%,transparent) 1px,transparent 1px);
+  background-size:var(--u) var(--u);
+  /* lines run from the screen's centre, so the logo sits squarely on the grid */
+  background-position:calc(50% - .5px) calc(50% - .5px);
+  transition:opacity .55s ease,visibility 0s linear .55s}
+.ld-out{opacity:0;visibility:hidden;pointer-events:none}
+
+/* the R, 6 cells tall; its door is its own svg laid over the panel so it can swing in 3D on the stem */
+.ld-logo{position:relative;height:calc(6 * var(--u));aspect-ratio:1185.97/1558.42;
+  animation:ld-tone 4.8s ease-in-out infinite;
+  --ld-dark:color-mix(in srgb,#333 calc(var(--ld-tone) * 100%),#276aa5);
+  --ld-light:color-mix(in srgb,#898989 calc(var(--ld-tone) * 100%),#5d9fc7)}
+.ld-r{display:block;width:100%;height:100%;overflow:visible}
+.ld-frame{fill:var(--ld-dark)}
+.ld-doorway{fill:color-mix(in srgb,var(--ld-dark) 45%,#111);stroke:color-mix(in srgb,var(--ld-dark) 45%,#111);stroke-width:3;stroke-linejoin:round}
+/* panel bounds within the R's box (viewBox 406.87 220.79 1185.97 1558.42) */
+.ld-doorbox{position:absolute;inset:0;pointer-events:none;perspective:calc(3 * var(--u));perspective-origin:25% 60%}
+.ld-door{position:absolute;left:25.321%;top:19.286%;width:49.426%;height:80.63%;overflow:visible;
+  transform-origin:0 50%;animation:ld-door 4.8s ease-in-out infinite}
+.ld-panel{fill:var(--ld-light)}
+.ld-grid{fill:#f4f4f4}
+
+/* one clock, twice per cycle: the door opens, the R turns to the other colours while it stands open, the door shuts */
+@keyframes ld-door{
+  0%,4%,46%,54%,96%,100%{transform:none}
+  18%,32%,68%,82%{transform:rotateY(-72deg)}}
+@keyframes ld-tone{
+  0%,18%,82%,100%{--ld-tone:0}
+  32%,68%{--ld-tone:1}}
+@media (prefers-reduced-motion:reduce){.ld-logo,.ld-door{animation:none}}
