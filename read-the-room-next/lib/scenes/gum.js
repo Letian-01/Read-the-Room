@@ -42,11 +42,11 @@ const FONT = '"RTR Burns", "TWK Burns", "Helvetica Neue", Helvetica, Arial, sans
 const COLS = 6, ROWS = 4, N = COLS*ROWS;
 const SW = .72, SL = 2.95, H2 = .045;                 // a wrapped stick: width, length, half its thickness
 const GW = .66, GL = 2.82, GT = .07;                  // the gum inside
-const PX = .8, PZ = .2, STEP = .5, BASE = .06;        // column and row pitch; each row back stands this much higher
+const PX = .8, PZ = .2, STEP = 0, BASE = .06;          // column and row pitch; every row stands at the same height, as in the reference
 const WALL = .05, CR = .14;                           // the case's wall and corner radius
 const IW = COLS*PX + .06, ID = ROWS*PZ + .1;          // inside of the case
 const OW = IW + 2*WALL, OD = ID + 2*WALL;
-const BH = 2.3, LH = 2.32;                            // body and lid heights
+const BH = 2.3, LH = .98;                             // body and lid heights
 const zRow = (r)=>ID/2 - .1 - r*PZ;                   // row 0 at the front
 const xCol = (c)=>(c - (COLS - 1)/2)*PX;
 
@@ -177,11 +177,6 @@ const hinge = new T.Group(); hinge.position.set(0, BH, -OD/2); model.add(hinge);
 const lid = new T.Group(); lid.position.set(0, 0, OD/2); hinge.add(lid);
 lid.add(mesh(ring(LH - WALL), CASE, 'GumCaseLid'));
 { const top = mesh(slab(WALL), CASE, 'GumCaseLidTop'); top.position.y = LH - WALL; lid.add(top); }
-// a stepped white insert under the sticks, so each row back stands a little higher
-for (let r = 1; r < ROWS; r++){
-  const m = mesh(new T.BoxGeometry(IW - .02, BASE + r*STEP - WALL, PZ*.98), INSERT, 'GumInsert');
-  m.position.set(0, WALL + (BASE + r*STEP - WALL)/2, zRow(r)); body.add(m);
-}
 // the card across the front, just outside the clear wall
 { const card = mesh(new T.PlaneGeometry(CARD_W, CARD_H), CARD, 'GumLabel'); card.position.set(0, .07 + CARD_H/2, OD/2 + .004); body.add(card);
   const back = mesh(new T.PlaneGeometry(CARD_W, CARD_H), INSERT, 'GumLabelBack'); back.rotation.y = Math.PI; back.position.copy(card.position); back.position.z -= .002; body.add(back); }
@@ -262,7 +257,7 @@ for (let d = 0; d < N; d++){
 
 // ---------- pulling a stick out and unfolding it ----------
 // p runs 0 (in the pack) to 1 (unwrapped, in front of the pack): up out of the pack, over to the front, then unfold
-const SHOW = new T.Vector3(0, 5.5, 1.5);
+const SHOW = new T.Vector3(0, 4.6, 1.5);
 const SHOW_Q = new T.Quaternion().setFromEuler(new T.Euler(-.18, 0, -Math.PI/2, 'XYZ'));
 const CLEAR = BASE + (ROWS - 1)*STEP + SL + .25;      // the height the stick's bottom must clear: the tallest stick's top
 const ease = (k)=>k < .5 ? 2*k*k : 1 - ((-2*k + 2)**2)/2;
@@ -317,12 +312,12 @@ function setLid(on){ lidGoal = on ? 1 : 0; press(lidBtn, !on); lidBtn.textConten
 const ctr = new T.OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.minDistance = 4; ctr.maxDistance = 60; ctr.autoRotateSpeed = 1.4;
 const V = {
-  hero:  [[-4.6, 6.8, 14.6], [0, 2.4, .2]],
+  hero:  [[-3.7, 5.6, 12.2], [0, 1.85, .1]],
   front: [[0, 3.2, 18.5], [0, 2.2, .4]],
   side:  [[18, 4.2, 2], [0, 2.3, .4]],
   top:   [[0, 19, 4.5], [0, 2.2, 0]],
-  shop:  [[-4.6, 6.8, 14.6], [0, 2.4, .2]],
-  read:  [[0, 6.2, 14.2], [0, 3.7, .9]],
+  shop:  [[-3.7, 5.6, 12.2], [0, 1.85, .1]],
+  read:  [[0, 5.4, 12.6], [0, 3.3, .9]],
 };
 let tween = null;
 const viewKey = ()=>ROOT.querySelector('[data-v][aria-pressed="true"]')?.dataset.v || 'hero';

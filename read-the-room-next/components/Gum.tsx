@@ -16,7 +16,7 @@ function Gum() {
         <Eyebrow n="13" kind="Advent calendar" />
         <h1>Tell Me!</h1>
         <p>A pack of gum that counts down to Christmas. One stick a day, and a kind word printed on every piece. Chew on it.</p>
-        <Spec rows={[["Matl", "PET, FOIL"], ["Room", "OBJECTS"], ["Dim", "5″ x 1″ x 4.6″"], ["No.", "RTR-OBJ-02"]]} />
+        <Spec rows={[["Matl", "PET, FOIL"], ["Room", "OBJECTS"], ["Dim", "5″ x 1″ x 3.3″"], ["No.", "RTR-OBJ-02"]]} />
       </header>
 
       <section className="stage">
