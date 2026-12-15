@@ -264,8 +264,9 @@ document.getElementById('rotary-clear').addEventListener('click', ()=>{ field.va
 let liftGoal = 0, liftT = 0;
 function poseHandset(){
   const e = ease(liftT);
-  handset.position.set(-.4*e, REST.y + 2.1*e, REST.z + 1.9*e);
-  handset.rotation.set(.35*e, .18*e, -.14*e);
+  // lifted, it leans away to the right, away from the cord side (the user's call)
+  handset.position.set(.4*e, REST.y + 2.1*e, REST.z + 1.9*e);
+  handset.rotation.set(.35*e, -.18*e, -.16*e);
   buildCord();
 }
 
