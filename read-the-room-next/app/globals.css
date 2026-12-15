@@ -341,11 +341,11 @@ html[data-floor] .welcome{display:none}
 .fp-plan,.fp-room{position:absolute;inset:0}
 .fp-room{visibility:hidden;pointer-events:none}
 .fp-room[data-on]{visibility:visible}
-/* callouts: each leader line draws out from its object, then the labels slide out along it */
-.fp-notes[data-side=l]{--from:36px}
-.fp-notes[data-side=r]{--from:-36px}
-.fp-room[data-on] .fp-notes{animation:fp-slide .45s .4s cubic-bezier(.2,.7,.2,1) both}
-.fp-room[data-on] .fp-lead{stroke-dasharray:var(--len) var(--len);animation:fp-draw .35s .25s ease-out both}
+/* callouts, one after another: each leader line draws out from its object, then its label, code and number slide out along it in turn */
+.fp-note[data-side=l]{--from:36px}
+.fp-note[data-side=r]{--from:-36px}
+.fp-room[data-on] .fp-note{animation:fp-slide .45s calc(.45s + var(--d,0s)) cubic-bezier(.2,.7,.2,1) both}
+.fp-room[data-on] .fp-lead{stroke-dasharray:var(--len) var(--len);animation:fp-draw .35s calc(.3s + var(--d,0s)) ease-out both}
 @keyframes fp-slide{from{transform:translateX(var(--from));opacity:0}to{transform:none;opacity:1}}
 @keyframes fp-draw{from{stroke-dashoffset:calc(var(--len) * -1)}to{stroke-dashoffset:0}}
 .floorplan svg{display:block;width:100%;height:100%;overflow:visible}

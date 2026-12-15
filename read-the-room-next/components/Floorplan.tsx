@@ -62,27 +62,50 @@ function rig(svg: SVGSVGElement, r: Room) {
   const inv = m.inverse();
   const x0 = PLAN_X0 + r.dx;
   const x1 = PLAN_X1 + r.dx;
-  const groups: Record<string, SVGGElement> = {};
-  const group = (side: "l" | "r") => {
-    if (!groups[side]) {
-      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      g.setAttribute("class", "fp-notes");
-      g.dataset.side = side;
-      svg.appendChild(g);
-      groups[side] = g;
-    }
-    return groups[side];
-  };
-  const notes: [Element, "l" | "r"][] = [];
+  type Note = { el: Element; side: "l" | "r"; x: number; y: number; cx: number; inner?: Element };
+  const notes: Note[] = [];
   svg.querySelectorAll("circle, text").forEach((el) => {
     if (el.tagName === "circle" && Math.abs(Number(el.getAttribute("r")) - 17) > 1) return;
     const b = el.getBoundingClientRect();
     const a = new DOMPoint(b.left, b.top).matrixTransform(inv);
     const c = new DOMPoint(b.right, b.bottom).matrixTransform(inv);
-    if (c.x < x0) notes.push([el, "l"]);
-    else if (a.x > x1) notes.push([el, "r"]);
+    const side = c.x < x0 ? "l" : a.x > x1 ? "r" : null;
+    if (side) notes.push({ el, side, x: side === "l" ? x0 - c.x : a.x - x1, y: (a.y + c.y) / 2, cx: (a.x + c.x) / 2 });
   });
-  notes.forEach(([el, side]) => group(side).appendChild(el));
+  // one callout per numbered circle, top to bottom; each label, number and code joins the circle level with it
+  const circles = notes.filter((n) => n.el.tagName === "circle").sort((p, q) => p.y - q.y);
+  const nearest = (side: string, y: number) =>
+    circles.reduce((best, c, i) => (c.side === side && (best < 0 || Math.abs(c.y - y) < Math.abs(circles[best].y - y)) ? i : best), -1);
+  // the callouts follow one another down the room; within one, the parts nearest the plan go first, outward to the circle
+  // a callout's number sits inside its circle and moves with it
+  const numbers = new Set<Note>();
+  notes.forEach((n) => {
+    if (n.el.tagName !== "text") return;
+    const c = circles.find((c) => c.side === n.side && Math.hypot(c.cx - n.cx, c.y - n.y) < 14);
+    if (c) {
+      c.inner = n.el;
+      numbers.add(n);
+    }
+  });
+  const byCallout = new Map<number, Note[]>();
+  notes.forEach((n) => {
+    if (numbers.has(n)) return;
+    const i = Math.max(0, nearest(n.side, n.y));
+    byCallout.set(i, [...(byCallout.get(i) ?? []), n]);
+  });
+  byCallout.forEach((parts, i) => {
+    parts
+      .sort((p, q) => Math.round(p.x / 12) - Math.round(q.x / 12) || p.y - q.y)
+      .forEach((n, j) => {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "fp-note");
+        g.dataset.side = n.side;
+        g.style.setProperty("--d", `${(i * 0.18 + j * 0.08).toFixed(2)}s`);
+        svg.appendChild(g);
+        g.appendChild(n.el);
+        if (n.inner) g.appendChild(n.inner);
+      });
+  });
   svg.querySelectorAll("line").forEach((l) => {
     let [ax, ay, bx, by] = ["x1", "y1", "x2", "y2"].map((k) => Number(l.getAttribute(k)));
     if (Math.abs(ay - by) > 2 || Math.abs(ax - bx) < 30 || (Math.min(ax, bx) >= x0 && Math.max(ax, bx) <= x1)) return;
@@ -96,6 +119,8 @@ function rig(svg: SVGSVGElement, r: Room) {
       l.setAttribute("y2", String(by));
     }
     l.classList.add("fp-lead");
+    const i = Math.max(0, nearest(bx < x0 || ax < x0 ? "l" : "r", ay));
+    l.style.setProperty("--d", `${(i * 0.18).toFixed(2)}s`);
     l.style.setProperty("--len", String(Math.hypot(bx - ax, by - ay)));
   });
 }
