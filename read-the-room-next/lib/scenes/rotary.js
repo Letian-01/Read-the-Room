@@ -263,10 +263,11 @@ document.getElementById('rotary-clear').addEventListener('click', ()=>{ field.va
 // ---------- pick up / hang up ----------
 let liftGoal = 0, liftT = 0;
 function poseHandset(){
-  const e = ease(liftT);
-  // lifted, it leans away to the right, away from the cord side (the user's call)
-  handset.position.set(.4*e, REST.y + 2.1*e, REST.z + 1.9*e);
-  handset.rotation.set(.35*e, -.18*e, .16*e);
+  // after the user's sketch: the mouthpiece end swings up first and arcs over to the left, the
+  // earpiece (cord) end stays low, so the handset comes up off the cradle tipped steeply, right end high
+  const r = ease(Math.min(1, liftT/.7)), m = ease(Math.max(0, (liftT - .2)/.8));
+  handset.position.set(-2.1*m, REST.y + 3.0*r, REST.z + 1.2*m);
+  handset.rotation.set(.18*m, -.1*m, .62*r);
   buildCord();
 }
 
