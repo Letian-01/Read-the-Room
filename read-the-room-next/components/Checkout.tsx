@@ -6,6 +6,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import QRCode from "qrcode";
+import { renderToStaticMarkup } from "react-dom/server";
+import Logo from "./Logo";
 import { cart, useCart } from "./cartStore";
 import type { CartItem } from "./Cart";
 
@@ -33,8 +35,9 @@ function Field({ name, label, wide, ...rest }: { name: string; label: string; wi
   );
 }
 
-// ---------- the receipt: drawn on a canvas in the house style and saved as a PNG ----------
-async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, delivery: string) {
+// ---------- the receipt: drawn on a canvas in the house style, previewed, then saved as a PNG ----------
+type Receipt = { url: string; file: string };
+async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, delivery: string): Promise<Receipt> {
   await document.fonts.load("40px 'TWK Burns'").catch(() => {});
   const css = getComputedStyle(document.documentElement);
   const ink = css.getPropertyValue("--c-ink").trim() || "#333333";
@@ -48,8 +51,8 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const name = [ship.first, ship.last].filter(Boolean).join(" ");
   const place = [ship.city, ship.region].filter(Boolean).join(", ");
   const specs = name || place ? 5 : 4;
-  // header 12 cells, items 5 cells each, spec rows 2 cells each, the closing lines and a bottom margin 5 cells
-  const H = 12 * G + rows.length * lineH + specs * 2 * G + 5 * G;
+  // header 12 cells, items 5 cells each, spec rows 2 cells each, the thank-you lines and a bottom margin 6 cells
+  const H = 12 * G + rows.length * lineH + specs * 2 * G + 6 * G;
   const c = document.createElement("canvas");
   c.width = W * S;
   c.height = H * S;
@@ -70,7 +73,7 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     x.font = F(w, px);
     x.fillStyle = col;
     x.textAlign = align;
-    x.fillText(s, at, y);
+    x.fillText(s.toUpperCase(), at, y); // every line on the receipt is set in capitals
   };
   const load = async (src: string) => {
     const img = new Image();
@@ -115,20 +118,17 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
         if (code.modules.get(r, k)) x.fillRect(qx + off + k * cell, qy + off + r * cell, cell, cell);
   };
 
-  // logo, then the title block
-  const svg = document.querySelector(".shop-logo svg");
-  if (svg) {
-    // rasterise the logo large so it stays crisp at 3x
-    const big = svg.cloneNode(true) as SVGSVGElement;
-    const vb = (big.getAttribute("viewBox") ?? "0 0 300 120").split(/[\s,]+/).map(Number);
-    big.setAttribute("width", "1800");
-    big.setAttribute("height", String(Math.round((1800 * vb[3]) / vb[2])));
-    const src = new XMLSerializer().serializeToString(big).replace(/currentColor/g, ink);
-    const img = new Image();
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src.includes("xmlns=") ? src : src.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
-    await img.decode().catch(() => {});
-    // three cells tall, from the second line
-    if (img.width) { const h = 3 * G; x.drawImage(img, M, 2 * G, (img.width / img.height) * h, h); }
+  // logo: the site header's logo (R mark and wordmark), rasterised large so it stays crisp at 3x;
+  // four cells tall, hanging from the first line and standing on the fifth, the line the date stands on
+  // (rendered from the Logo component itself, since the header is not on the page during checkout)
+  {
+    const markup = renderToStaticMarkup(<Logo />);
+    const vb = (markup.match(/viewBox="([^"]+)"/)?.[1] ?? "0 0 300 120").split(/[\s,]+/).map(Number);
+    const src = markup
+      .replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="${Math.round((2400 * vb[3]) / vb[2])}"`)
+      .replace(/currentColor/g, ink);
+    const logo = await load("data:image/svg+xml;charset=utf-8," + encodeURIComponent(src));
+    if (logo) { const h = 4 * G; x.drawImage(logo, M, G, (logo.naturalWidth / logo.naturalHeight) * h, h); }
   }
   const now = new Date();
   const no = `RTR-RCT-${now.getFullYear() % 100}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
@@ -177,14 +177,16 @@ async function saveReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   if (name || place) spec("SHIP TO", [name, place].filter(Boolean).join(" / ").toUpperCase());
   spec("PAID", "NOTHING");
 
+  // thank-you: two large lines, then the offer with its code in blue, each standing on a line
   y += 2 * G;
-  text("You really didn’t need this.", 26, y, 40);
-  text("But you kept the receipt.", 26, y + G, 40, "left", blue);
+  text("THANK YOU", 26, y, 40);
+  text("We hope you enjoy your idioms!", 26, y + G, 40, "left", blue);
+  const offer = "As our thank you, please enjoy 15% off your next order with us: ";
+  text(offer, 13, y + 2 * G, 55);
+  x.font = F(55, 13);
+  text("XJWELV34", 13, y + 2 * G, 90, "left", blue, M + x.measureText(offer.toUpperCase()).width);
 
-  const a = document.createElement("a");
-  a.download = `read-the-room-receipt-${no.slice(8)}.png`;
-  a.href = c.toDataURL("image/png");
-  a.click();
+  return { url: c.toDataURL("image/png"), file: `read-the-room-receipt-${no.slice(8)}.png` };
 }
 
 export default function Checkout({ items, active }: { items: readonly CartItem[]; active: boolean }) {
@@ -193,7 +195,9 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
   const [ship, setShip] = useState<Ship>({});
   const [note, setNote] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   const dlg = useRef<HTMLDialogElement>(null);
+  const pre = useRef<HTMLDialogElement>(null);
 
   const rows = lines.map((l) => ({ ...l, item: items.find((i) => i.id === l.id)! })).filter((r) => r.item);
 
@@ -206,6 +210,16 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
   useEffect(() => {
     if (!active) setNote(false);
   }, [active]);
+  // the receipt preview opens over the note; closing the note closes it too
+  useEffect(() => {
+    const d = pre.current;
+    if (!d) return;
+    if (receipt && !d.open) d.showModal();
+    if (!receipt && d.open) d.close();
+  }, [receipt]);
+  useEffect(() => {
+    if (!note) setReceipt(null);
+  }, [note]);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -327,10 +341,7 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
             <button
               type="button"
               className="co-save"
-              onClick={async () => {
-                await saveReceipt(rows, ship, delivery);
-                setSaved(true);
-              }}
+              onClick={async () => setReceipt(await drawReceipt(rows, ship, delivery))}
             >
               {saved ? "Receipt saved" : "Save receipt"}
             </button>
@@ -346,6 +357,35 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
             </button>
           </div>
         </div>
+      </dialog>
+
+      <dialog ref={pre} className="co-note co-rcpt" aria-label="Receipt preview" onClose={() => setReceipt(null)} onClick={(e) => e.target === e.currentTarget && setReceipt(null)}>
+        {receipt && (
+          <>
+            <div className="co-rcpt-img">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={receipt.url} alt="Your receipt" width={896} />
+            </div>
+            <div className="co-note-act">
+              <button
+                type="button"
+                className="co-save"
+                onClick={() => {
+                  const a = document.createElement("a");
+                  a.href = receipt.url;
+                  a.download = receipt.file;
+                  a.click();
+                  setSaved(true);
+                }}
+              >
+                Download
+              </button>
+              <button type="button" onClick={() => setReceipt(null)}>
+                Back
+              </button>
+            </div>
+          </>
+        )}
       </dialog>
     </div>
   );

@@ -37,6 +37,7 @@ export const KINDS = {
   foam:    { roughness: .95, pat: FUR, scale: .02, amp: .01, tint: .08, rough: 0, env: .4 },
   wood:    { roughness: .62, pat: WOOD, scale: .5, amp: .002, tint: .16, rough: .12, env: .7 },
   food:    { roughness: .3, clearcoat: .6, clearcoatRoughness: .15, pat: FINE, scale: .05, amp: .004, tint: .1, rough: .1, env: 1 },
+  ceramic: { roughness: .16, clearcoat: .9, clearcoatRoughness: .06, pat: FINE, scale: .05, amp: .0005, tint: .008, rough: .04, env: 1.1 },
   clay:    { roughness: .7, pat: FINE, scale: .06, amp: .003, tint: .04, rough: .1, env: .45 },
   glass:   { roughness: .04, glass: .15, ior: 1.5, env: 1.4, pat: NONE },
   clearplastic: { roughness: .1, glass: .2, ior: 1.49, env: .8, pat: FINE, scale: .2, amp: .0004, tint: 0, rough: .05 },

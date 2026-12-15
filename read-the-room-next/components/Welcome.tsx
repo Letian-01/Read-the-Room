@@ -48,6 +48,9 @@ const BOX: Record<string, [number, number, number, number, number]> = {
   scales: [0.93, 0.475, 0.5, 0.5, 0.573],
   mailbox: [0.5, 0.82, 0.5, 0.5, 0.485],
   umbrella: [0.95, 0.81, 0.5, 0.5, 0.595],
+  cookiejar: [0.73, 0.7, 0.49, 0.51, 0.555],
+  rotary: [0.79, 0.7, 0.5, 0.5, 0.53],
+  mug: [0.57, 0.52, 0.5, 0.5, 0.45],
 };
 // Sizes are shares of the stage's height (the space between the header and the "Shop all objects" bar).
 const MASS = 0.9; // the size every product aims for: the geometric mean of its outline's width and height
