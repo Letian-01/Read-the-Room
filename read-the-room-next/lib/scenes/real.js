@@ -174,6 +174,14 @@ export function smooth(T, t, srgb = true){
   return t;
 }
 
+// ---------- a small spring-damper, for parts that should move with weight ----------
+// s = { x, v }; pulled toward goal with stiffness k and damping c (per second), stepped at dt
+export function spring(s, goal, dt, k = 120, c = 14){
+  const n = Math.max(1, Math.ceil(dt/.008)), h = dt/n;
+  for (let i = 0; i < n; i++){ const a = (goal - s.x)*k - s.v*c; s.v += a*h; s.x += s.v*h; }
+  return s.x;
+}
+
 // ---------- a soft photo studio to reflect: a graded sweep, and three softboxes ----------
 function studio(T){
   const s = new T.Scene();

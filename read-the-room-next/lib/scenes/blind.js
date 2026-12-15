@@ -1,5 +1,7 @@
 // blind scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
+import { spring } from './real';
+
 export function initBlind(T) {
 
 // T is three.js plus OrbitControls, passed in by the component
@@ -91,6 +93,7 @@ const deg = Math.PI/180;
 function applyTilt(t){ slats.forEach(s=>{ s.rotation.x = t*deg; }); wand.rotation.y = t*deg*2;
   ladders.forEach(c=>{ c.position.z = c.userData.side*(D/2)*Math.cos(t*deg) + .005*c.userData.side; }); }
 applyTilt(tilt);
+const TS = { x: tilt, v: 0 }, SW = { x: 0, v: 0 };   // tilt spring, and the pull cord's swing
 
 // ---------- camera views + controls ----------
 const ctr = new T.OrbitControls(cam, renderer.domElement);
@@ -135,7 +138,11 @@ function loop(now){
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   if (flip){ target = 80*Math.sign(Math.sin(now/2600)) ; }
-  if (Math.abs(target - tilt) > .05){ tilt += (target - tilt)*Math.min(1, dt*(reduce?60:4)); applyTilt(tilt); range.value = Math.round(tilt); }
+  // the slats have weight: they swing to the new tilt, overshoot a little and settle; the pull cord sways with them
+  if (reduce){ if (Math.abs(target - tilt) > .05){ tilt += (target - tilt)*Math.min(1, dt*60); applyTilt(tilt); range.value = Math.round(tilt); } }
+  else if (Math.abs(target - TS.x) > .02 || Math.abs(TS.v) > .02){ tilt = spring(TS, target, dt, 55, 9); applyTilt(tilt); range.value = Math.round(tilt); }
+  else TS.x = tilt;
+  SW.v += -TS.v*.00035;  spring(SW, 0, dt, 9, 1.2); pull.rotation.z = SW.x; pull.rotation.x = SW.x*.4;
   ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
 }
 document.getElementById('blind-load')?.remove(); size(); requestAnimationFrame(loop);
@@ -155,10 +162,10 @@ ctr.autoRotateSpeed = 1.4; ctr.autoRotate = !matchMedia('(prefers-reduced-motion
 sbtn.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn.setAttribute('aria-pressed', ctr.autoRotate); });
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{
-  flip = false; press(fb, false); tilt = target = 80; applyTilt(80); range.value = 80; markTilt(80);
+  flip = false; press(fb, false); tilt = target = 80; TS.x = 80; TS.v = 0; SW.x = SW.v = 0; pull.rotation.set(0,0,0); applyTilt(80); range.value = 80; markTilt(80);
   if (tween) tween.s = -1e9;
 });
 window.__blind = { scene, model, cam, ctr, renderer, draw, rt, post, SNAP, V, go, size,
-  setSpin:(v)=>{ctr.autoRotate=v;}, setTilt:(t)=>{ tilt = target = t; applyTilt(t); } };
+  setSpin:(v)=>{ctr.autoRotate=v;}, setTilt:(t)=>{ tilt = target = t; TS.x = t; TS.v = 0; applyTilt(t); } };
 
 }

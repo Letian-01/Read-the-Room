@@ -7,6 +7,7 @@
 // all the light and shade is painted on as coloured pixels, and the paper textures are pixelated.
 // Units are inches; the ground is y = 0. The door faces -x, the flag side faces +z.
 import { pixelMat, matte } from './lowpoly';
+import { spring } from './real';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 // pressed and moulded parts have softly rounded edges, not knife-sharp boxes
 const rbox = (w, h, d)=>new RoundedBoxGeometry(w, h, d, 4, Math.min(w, h, d)*.3);
@@ -202,6 +203,7 @@ const sb = document.getElementById('mailbox-spin'); sb.setAttribute('aria-presse
 
 // ---------- lid and flag: eased toward their targets ----------
 let lidGoal = 0, lidT = 0, flagGoal = 0, flagT = 0;
+const FS = { x: 0, v: 0 };   // the flag's swing (0 down, 1 up)
 const ease = (k)=>k < .5 ? 2*k*k : 1 - ((-2*k + 2)**2)/2;
 function pose(){
   // first the four latches flip open, then the lid lifts off and tips aside
@@ -209,15 +211,20 @@ function pose(){
   latches.forEach(h=>{ h.rotation.y = -a*1.9; });
   lid.position.set(-b*.6, 0, b*2.4); lid.rotation.set(0, b*.55, -b*.08);   // swings out to the left
   // raised, the flag swings upright and stands plumb instead of leaning with the roof
-  const f = ease(flagT); flag.rotation.z = f*Math.PI/2; flagMount.rotation.x = -FLAG_TILT*(1 - f);
+  const f = flagT; flag.rotation.z = f*Math.PI/2; flagMount.rotation.x = -FLAG_TILT*(1 - f);
 }
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1, (now - tween.s)/700), e = ease(k);
     cam.position.lerpVectors(tween.p0, tween.p, e); ctr.target.lerpVectors(tween.t0, tween.t, e); if (k === 1) tween = null; }
-  const step = 1/45;
+  const step = 1/45, dt = Math.min(.05, (now - (loop.t || now))/1000); loop.t = now;
   if (lidT !== lidGoal){ lidT = lidGoal > lidT ? Math.min(lidGoal, lidT + step) : Math.max(lidGoal, lidT - step); pose(); }
-  if (flagT !== flagGoal){ flagT = flagGoal > flagT ? Math.min(flagGoal, flagT + step*1.6) : Math.max(flagGoal, flagT - step*1.6); pose(); }
+  // the flag has weight: raised, it swings up past plumb and wobbles to rest on its spring;
+  // lowered, it drops under gravity and bounces off the roof before it settles
+  if (Math.abs(FS.x - flagGoal) > 1e-3 || Math.abs(FS.v) > 1e-3){
+    if (flagGoal){ spring(FS, 1, dt, 90, 7); }
+    else { FS.v -= 14*dt; FS.x += FS.v*dt; if (FS.x <= 0){ FS.x = 0; FS.v = Math.abs(FS.v) > .6 ? -FS.v*.35 : 0; } }
+    flagT = FS.x; pose(); }
   // rendering for the shop or welcome page (offstage): frame the whole mailbox, post and all
   const off = !!view.closest('.prod.offstage');
   if (off !== wasOff){ wasOff = off; if (off){ tween = null; cam.position.set(...V.shop[0]); ctr.target.set(...V.shop[1]); } }
@@ -251,7 +258,7 @@ renderer.domElement.addEventListener('pointerup', e=>{
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', (e)=>{
-  setLid(false); setFlag(false); lidT = flagT = 0; pose();
+  setLid(false); setFlag(false); lidT = flagT = 0; FS.x = FS.v = 0; pose();
   if (tween) tween.s = -1e9;
   if (e.detail && e.detail.shop){ wasOff = true; tween = null; cam.position.set(...V.shop[0]); ctr.target.set(...V.shop[1]); }
 });

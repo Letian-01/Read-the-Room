@@ -1,6 +1,6 @@
 // switch scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
-import { creased } from './real';
+import { creased, spring } from './real';
 
 export function initSwitch(T) {
 
@@ -104,6 +104,7 @@ function setGlow(v){ glow = v; glowMat.opacity = v; glowLight.intensity = .45*v;
 // ---------- mode state ----------
 const DOWN = 52, UP = -52, deg = Math.PI/180;
 let mode = 'light', ang = UP, goal = UP;
+const LS = { x: UP, v: 0 };   // the lever on a spring: it snaps over and bounces on its stop
 const rootEl = document.documentElement;
 function setMode(m){
   mode = m; ROOT_MODE(m); look(m);
@@ -139,7 +140,12 @@ function loop(now){
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   if (glow !== glowGoal){ const step = glowGoal > glow ? dt*.9 : dt*5; setGlow(glowGoal > glow ? Math.min(glowGoal, glow+step) : Math.max(glowGoal, glow-step)); }
-  if (Math.abs(goal-ang) > .05){ ang += (goal-ang)*Math.min(1, dt*(reduce?60:14)); lev.rotation.x = ang*deg; }
+  if (reduce){ if (Math.abs(goal-ang) > .05){ ang += (goal-ang)*Math.min(1, dt*60); lev.rotation.x = ang*deg; } }
+  else if (Math.abs(goal - LS.x) > .02 || Math.abs(LS.v) > .02){
+    // over-centre toggle: a stiff spring snaps it across, and it can't pass the stop, so it bounces back off it
+    ang = spring(LS, goal, dt, 900, 16);
+    if (Math.abs(ang) > Math.abs(goal) && Math.sign(ang) === Math.sign(goal)){ LS.x = ang = goal + (goal - ang)*.3; LS.v *= -.35; }
+    lev.rotation.x = ang*deg; }
   ctr.update(); draw(); requestAnimationFrame(loop);
 }
 document.getElementById('switch-load').remove(); size(); requestAnimationFrame(loop);
@@ -166,9 +172,9 @@ sbtn.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn.setAt
 // The site theme itself is left alone.
 window.addEventListener('rtr-reset', (e)=>{
   const m = e.detail?.shop ? 'light' : mode; look(m);
-  ang = goal; lev.rotation.x = ang*deg; setGlow(glowGoal);
+  ang = goal; LS.x = goal; LS.v = 0; lev.rotation.x = ang*deg; setGlow(glowGoal);
   if (tween) tween.s = -1e9;
 });
-window.__switch = { scene, model, cam, ctr, renderer, draw, V, go, size, setMode, setGlow, setSpin:(v)=>{ctr.autoRotate=v;}, setAngle:(a)=>{ ang = goal = a; lev.rotation.x = a*deg; }, hemi, sun };
+window.__switch = { scene, model, cam, ctr, renderer, draw, V, go, size, setMode, setGlow, setSpin:(v)=>{ctr.autoRotate=v;}, setAngle:(a)=>{ ang = goal = a; LS.x = a; LS.v = 0; lev.rotation.x = a*deg; }, hemi, sun };
 
 }

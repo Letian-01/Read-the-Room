@@ -6,6 +6,8 @@
 //   src:    artwork, 724 x 447
 //   paint:  (ctx) => draw extra marks over the artwork, in artwork pixels
 //   onPick: (u, v) => a click on the printed top, in artwork pixels
+import { spring } from './real';
+
 export function createPlushMat(T, { key, src, paint, onPick }) {
 
 const ROOT = document.getElementById('p-' + key);
@@ -109,7 +111,7 @@ for (let i = 1; i <= SHELLS; i++){
   g.rotateX(-Math.PI/2);
   const m = snap(new T.MeshLambertMaterial({ map: topMap, alphaMap: FUR, alphaTest: .4 + .45*k, side: T.DoubleSide, name: 'FurShell' + i }));
   m.color.setScalar(.84 + .14*k);    // roots in shadow, tips catch the light
-  const shell = new T.Mesh(g, m); shell.userData.noShadow = true; shell.position.y = topY - .02 + PILE * k; fur.add(shell);
+  const shell = new T.Mesh(g, m); shell.userData.noShadow = true; shell.userData.k = k; shell.position.y = topY - .02 + PILE * k; fur.add(shell);
 }
 TOP.color.setScalar(.78);
 // thin grey latex backing peeking out underneath
@@ -155,8 +157,13 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reduce){ spin = false; document.getElementById(key + '-spin').setAttribute('aria-pressed','false'); }
 ctr.autoRotate = spin;
 
+const PRESS = { x: 0, v: 0 }; let lastT = performance.now();
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
+  const dt = Math.min(.05, (now - lastT)/1000); lastT = now;
+  if (Math.abs(PRESS.x) > 1e-4 || Math.abs(PRESS.v) > 1e-4){
+    // the pile flattens under a step and springs back up, the tips first
+    spring(PRESS, 0, dt, 60, 7); fur.children.forEach(sh=>{ sh.position.y = topY - .02 + PILE*sh.userData.k*(1 - Math.min(.85, Math.max(-.3, PRESS.x))); }); }
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
@@ -173,6 +180,7 @@ renderer.domElement.addEventListener('pointerup', e=>{
   ptr.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1); ray.setFromCamera(ptr, cam);
   const hit = ray.intersectObject(matMesh)[0];
   if (!hit || hit.face.materialIndex !== 0 || hit.face.normal.y < .5) return;
+  PRESS.v += 9;
   const u = hit.uv.x*PW, v = (1 - hit.uv.y)*PH;
   onPick(u, v);
 });

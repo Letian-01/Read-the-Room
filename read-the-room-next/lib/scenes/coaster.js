@@ -1,6 +1,7 @@
 // coaster scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
 import { pixelMat } from './lowpoly';
+import { spring } from './real';
 
 export function initCoaster(T) {
 
@@ -149,7 +150,7 @@ function insertCoin(){
 }
 function stepCoins(now){
   for (let i = coins.length-1; i >= 0; i--){ const c = coins[i], k = (now - c.s)/650;
-    if (k >= 1){ meter.remove(c.m); coins.splice(i,1); paid++; clunk = now;
+    if (k >= 1){ meter.remove(c.m); coins.splice(i,1); paid++; clunk = now; ROCK.v += .9; SLOSH.v += .5;
       if (coinBtn) coinBtn.textContent = 'Insert coin · $' + (paid*.25).toFixed(2); continue; }
     // hover in front, then slide flat into the slot
     const a = Math.min(1, k/.45), b = Math.max(0, (k-.45)/.55), e = b*b;
@@ -157,8 +158,12 @@ function stepCoins(now){
     c.m.rotation.set(0, (1-a)*4, 0); c.m.visible = c.m.position.z > SLOT.z - .3;
   }
   // little shake of the meter when a coin lands
-  const q = Math.max(0, 1 - (now - clunk)/260); meter.rotation.z = Math.sin(q*18)*.02*q;
+  // the meter rocks on its clamp and the drink sloshes, then both settle (damped springs)
+  const dt = Math.min(.05, (now - (stepCoins.last || now))/1000); stepCoins.last = now;
+  meter.rotation.z = spring(ROCK, 0, dt, 260, 7);
+  spring(SLOSH, 0, dt, 70, 2.2); surf.rotation.set(-Math.PI/2 + SLOSH.x, 0, 0); surf.rotation.y = SLOSH.x*.6;
 }
+const ROCK = { x: 0, v: 0 }, SLOSH = { x: 0, v: 0 };
 if (coinBtn) coinBtn.addEventListener('click', insertCoin);
 
 // ---------- camera views + controls ----------
@@ -225,7 +230,7 @@ sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb,
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{
-  coins.splice(0).forEach(c=>meter.remove(c.m)); paid = 0; clunk = 0; meter.rotation.z = 0;
+  coins.splice(0).forEach(c=>meter.remove(c.m)); paid = 0; clunk = 0; meter.rotation.z = 0; ROCK.x = ROCK.v = SLOSH.x = SLOSH.v = 0; surf.rotation.set(-Math.PI/2, 0, 0);
   if (coinBtn) coinBtn.textContent = 'Insert coin';
   glass.visible = true; press(gb, true);
   if (tween) tween.s = -1e9;

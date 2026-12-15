@@ -7,6 +7,7 @@
 // all the light and shade is painted on as coloured pixels, over a small pixelated forecast print.
 // Units are inches; the handle's lowest point is near y = 0 and the tip at y = 37.
 import { pixelMat, matte } from './lowpoly';
+import { spring as springStep } from './real';
 
 export function initUmbrella(T) {
 const ROOT = document.getElementById('p-umbrella');
@@ -338,13 +339,16 @@ const sb = document.getElementById('umbrella-spin'); sb.setAttribute('aria-press
 
 // ---------- open / close: eased toward the target ----------
 let openGoal = 1, openT = 1, lastPaint = 0;
+const OS = { x: 1, v: 0 };   // the canopy's spring
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1, (now - tween.s)/700), e = ease(k);
     cam.position.lerpVectors(tween.p0, tween.p, e); ctr.target.lerpVectors(tween.t0, tween.t, e); if (k === 1) tween = null; }
   // the app runs while the canopy is open: repaint the screen a few times a second
   if (openT > .3 && now - lastPaint > 120){ lastPaint = now; paintPrint(); }
-  if (openT !== openGoal){ openT = openGoal > openT ? Math.min(openGoal, openT + 1/50) : Math.max(openGoal, openT - 1/50); build(ease(openT)); }
+  // the canopy has weight: it pops open past taut and bounces back, and closing it settles with a small sway
+  const dt = Math.min(.05, (now - (loop.t || now))/1000); loop.t = now;
+  if (Math.abs(OS.x - openGoal) > 1e-3 || Math.abs(OS.v) > 1e-3){ openT = springStep(OS, openGoal, dt, openGoal ? 70 : 40, openGoal ? 11 : 9); build(Math.max(0, Math.min(1.05, openT))); }
   ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
 }
 size(); build(1); requestAnimationFrame(loop);
@@ -356,7 +360,7 @@ const setOpen = (on)=>{ if (on && !openGoal) paintPrint(); openGoal = on ? 1 : 0
 openBtn.addEventListener('click', ()=>setOpen(!openGoal));
 // like the default view, the umbrella is open again whenever the shop or its page is opened
 // (after every tab change, see RESET_EVENT in useThree), with no easing
-window.addEventListener('rtr-reset', ()=>{ setOpen(true); openT = 1; build(1); if (tween) tween.s = -1e9; });
+window.addEventListener('rtr-reset', ()=>{ setOpen(true); openT = 1; OS.x = 1; OS.v = 0; build(1); if (tween) tween.s = -1e9; });
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click', ()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x, x === b)); go(b.dataset.v); }));
 sb.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });

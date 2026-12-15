@@ -12,6 +12,7 @@
 // each case supplies only its embroidery (design paints it in big-canvas pixels).
 //   key: id prefix; the page provides #p-<key>, #<key>-view, #<key>-load, #<key>-spin
 import { pixelMat } from './lowpoly';
+import { spring } from './real';
 
 export function initPillow(T) { createPillow(T, 'pillow'); }
 export function initScalePillow(T) { createPillow(T, 'scales', paintScales); }
@@ -250,9 +251,10 @@ const LIE_Y = 3.62; sleeper.position.set(-.1, LIE_Y, 6.5);
 
 // ---------- show modes ----------
 let mode = 'pillow', drop = null;
+const FALL = { x: 0, v: 0 }, DS = { x: 0, v: 0 };   // the sleeper's fall, and the dent's spring
 function show(m){
   mode = m; sleeper.visible = m === 'sleep';
-  if (m === 'sleep') drop = performance.now();
+  if (m === 'sleep'){ drop = performance.now(); FALL.x = 2.2; FALL.v = 0; }
   ROOT.querySelectorAll('[data-m]').forEach(b=>press(b, b.dataset.m === m));
   go(m === 'sleep' ? 'top' : 'hero');
   ROOT.querySelectorAll('[data-v]').forEach(b=>press(b, b.dataset.v === (m === 'sleep' ? 'top' : 'hero')));
@@ -281,11 +283,17 @@ function loop(now){
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   // the head settles in: the pillow gives under it while the person lowers into place
-  const goal = mode === 'sleep' ? 1 : 0;
-  if (Math.abs(dent - goal) > .002){ dent += (goal - dent) * .12; shape(); }
-  else if (dent !== goal){ dent = goal; shape(); }
-  if (drop !== null){ const k = Math.min(1, (now - drop)/650), e = 1 - (1 - k)**3;
-    sleeper.position.y = LIE_Y + (1 - e)*2.2; if (k === 1) drop = null; }
+  const dt = Math.min(.05, (now - (loop.t || now))/1000); loop.t = now;
+  // the head falls under gravity onto the uncompressed pillow, then sinks as the filling gives
+  // under it, past rest and back a little (the dent is a damped spring)
+  const sink = ()=>(1 - DS.x)*DENT.depth*.9;
+  if (drop !== null){ FALL.v -= 386/2*dt; FALL.x += FALL.v*dt;      // gravity, in scene units (about 2 in each)
+    if (FALL.x <= 0){ FALL.x = 0; DS.v += -FALL.v*.05; drop = null; }
+    sleeper.position.y = LIE_Y + sink() + FALL.x; }
+  else if (mode === 'sleep') sleeper.position.y = LIE_Y + sink();
+  const dGoal = mode === 'sleep' && drop === null ? 1 : 0;
+  if (Math.abs(DS.x - dGoal) > .002 || Math.abs(DS.v) > .002){ dent = Math.max(0, spring(DS, dGoal, dt, 40, 6)); shape(); }
+  else if (dent !== dGoal){ dent = DS.x = dGoal; DS.v = 0; shape(); }
   ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
 }
 size(); requestAnimationFrame(loop);
@@ -299,7 +307,7 @@ show('pillow');
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{
-  show('pillow'); drop = null; dent = 0; shape(); sleeper.position.y = LIE_Y;
+  show('pillow'); drop = null; dent = 0; DS.x = DS.v = 0; FALL.x = FALL.v = 0; shape(); sleeper.position.y = LIE_Y;
   if (tween) tween.s = -1e9;
 });
 
