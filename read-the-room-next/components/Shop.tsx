@@ -21,7 +21,7 @@ const ROOMS = [
   { code: "OBJ", label: "Object" },
 ] as const;
 const room = (p: ShopItem) => p.no.split("-")[1];
-// the FLOORPLAN tab swaps the shop grid for the whole-flat floorplan (FLOORPLAN_ALL), drawn inline so its text takes the site's TWK Burns
+// the FLOORPLAN tab swaps the shop grid for the floorplan (the FLOORPLAN artboard), drawn inline so its text takes the site's TWK Burns
 const FLOOR = "FLOORPLAN";
 
 // how far ahead of the shop the category bar drops out of the header, so it is down before the shop arrives
@@ -37,7 +37,7 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
 
   useEffect(() => {
     if (cat !== FLOOR || plan) return;
-    fetch("/floorplan/floorplan-all.svg")
+    fetch("/floorplan/floorplan.svg")
       .then((r) => r.text())
       .then((t) => setPlan(t.slice(t.indexOf("<svg"))));
   }, [cat, plan]);
