@@ -54,18 +54,29 @@ export default function Loader() {
   }, [state]);
 
   if (state === "gone") return null;
+  // The footer's logo box, exactly (same viewBox, same size, same door box and perspective), with only the R drawn in
+  // it. The R and the door are each drawn twice, in blue and in grey, and the colour change is the grey copy fading in
+  // and out: with the door's swing that keeps the whole animation on opacity and transform, which the browser runs off
+  // the main thread, so it keeps moving while the models are being built.
+  const tones = ["blue", "grey"] as const;
   return (
     <div className={`ld${state === "out" ? " ld-out" : ""}`} role="status" aria-label="Loading">
       <div className="ld-logo">
-        <svg className="ld-r" viewBox="406.87 220.79 1185.97 1558.42" aria-hidden="true">
-          <path d={R_OUTER} className="ld-frame" />
-          <path d={R_PANEL} className="ld-doorway" />
-        </svg>
-        <div className="ld-doorbox" aria-hidden="true">
-          <svg className="ld-door" viewBox="707.16 521.35 586.18 1256.55">
-            <path d={R_PANEL} className="ld-panel" />
-            <path d={R_GRID} className="ld-grid" />
+        {tones.map((t) => (
+          <svg key={t} className={`ld-r ld-${t}`} viewBox="406.87 220.79 3696.34 1569.08" aria-hidden="true">
+            <path d={R_OUTER} className="ld-frame" />
+            <path d={R_PANEL} className="ld-doorway" />
           </svg>
+        ))}
+        <div className="ld-doorbox" aria-hidden="true">
+          <div className="ld-door">
+            {tones.map((t) => (
+              <svg key={t} className={`ld-${t}`} viewBox="707.16 521.35 586.18 1256.55">
+                <path d={R_PANEL} className="ld-panel" />
+                <path d={R_GRID} className="ld-grid" />
+              </svg>
+            ))}
+          </div>
         </div>
       </div>
     </div>

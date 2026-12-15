@@ -1,38 +1,45 @@
 /* ---------- loading screen: paper on the square grid, the footer's R in the middle ----------
-   Same grid as the footer (ink lines at 16%, one --u cell), and the logo's own colours from logo.ai: the R dark blue,
-   its door light blue with the off-white window grid; the other colourway is the greys. */
-@property --ld-tone{syntax:"<number>";inherits:true;initial-value:0}
-.ld{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;
-  --u:max(18px,calc(100vw / 40));
-  background-color:var(--c-paper,#f7f7f7);
-  background-image:linear-gradient(color-mix(in srgb,var(--c-ink,#333) 16%,transparent) 1px,transparent 1px),
-    linear-gradient(90deg,color-mix(in srgb,var(--c-ink,#333) 16%,transparent) 1px,transparent 1px);
+   The logo box is the footer's own, size for size (footer.css: --u, --lw), with the same door box, perspective and
+   hinge, and the door runs on the footer's own keyframes and clock; only the wordmark is left out. Everything that
+   moves is transform or opacity, so it runs on the compositor and doesn't stall while the page's models are built. */
+.ld{position:fixed;inset:0;z-index:2147483000;container-type:size;
+  --u:max(18px,calc(100cqi / 40));
+  --cw:calc(min(100cqi,1560px) - 2 * var(--pad,max(3.2vw,16px)));
+  --lw:min(calc(30 * var(--u)),round(down,var(--cw) - 16 * var(--u),var(--u)));
+  background-color:#f7f7f7;
+  background-image:linear-gradient(color-mix(in srgb,#333 16%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,#333 16%,transparent) 1px,transparent 1px);
   background-size:var(--u) var(--u);
-  /* lines run from the screen's centre, so the logo sits squarely on the grid */
   background-position:calc(50% - .5px) calc(50% - .5px);
   transition:opacity .55s ease,visibility 0s linear .55s}
+@media (max-width:760px){.ld{--u:max(16px,calc(100cqi / 20));--lw:min(calc(26 * var(--u)),round(down,var(--cw),var(--u)))}}
 .ld-out{opacity:0;visibility:hidden;pointer-events:none}
 
-/* the R, 6 cells tall; its door is its own svg laid over the panel so it can swing in 3D on the stem */
-.ld-logo{position:relative;height:calc(6 * var(--u));aspect-ratio:1185.97/1558.42;
-  animation:ld-tone 4.8s ease-in-out infinite;
-  --ld-dark:color-mix(in srgb,#333 calc(var(--ld-tone) * 100%),#276aa5);
-  --ld-light:color-mix(in srgb,#898989 calc(var(--ld-tone) * 100%),#5d9fc7)}
-.ld-r{display:block;width:100%;height:100%;overflow:visible}
-.ld-frame{fill:var(--ld-dark)}
-.ld-doorway{fill:color-mix(in srgb,var(--ld-dark) 45%,#111);stroke:color-mix(in srgb,var(--ld-dark) 45%,#111);stroke-width:3;stroke-linejoin:round}
-/* panel bounds within the R's box (viewBox 406.87 220.79 1185.97 1558.42) */
-.ld-doorbox{position:absolute;inset:0;pointer-events:none;perspective:calc(3 * var(--u));perspective-origin:25% 60%}
-.ld-door{position:absolute;left:25.321%;top:19.286%;width:49.426%;height:80.63%;overflow:visible;
-  transform-origin:0 50%;animation:ld-door 4.8s ease-in-out infinite}
-.ld-panel{fill:var(--ld-light)}
+/* the footer's whole logo box (3696 x 1569), placed so the R (its left 32%, centred at 16.04% across) sits in the
+   middle of the screen */
+.ld-logo{position:absolute;width:var(--lw);aspect-ratio:3696.34/1569.08;
+  left:calc(50% - .16043 * var(--lw));top:50%;translate:0 -50%}
+.ld-r{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+.ld-blue .ld-frame{fill:#276aa5}
+.ld-blue .ld-doorway{fill:color-mix(in srgb,#276aa5 45%,#111);stroke:color-mix(in srgb,#276aa5 45%,#111)}
+.ld-grey .ld-frame{fill:#333}
+.ld-grey .ld-doorway{fill:color-mix(in srgb,#333 45%,#111);stroke:color-mix(in srgb,#333 45%,#111)}
+.ld-doorway{stroke-width:3;stroke-linejoin:round}
+/* the door box and door: footer.css .ft-doorbox / .ft-door, value for value */
+.ld-doorbox{position:absolute;left:0;top:0;width:100%;aspect-ratio:3696.34/1569.08;pointer-events:none;perspective:420px;perspective-origin:16% 59%}
+.ld-door{position:absolute;left:8.124%;top:19.155%;width:15.858%;height:80.082%;transform-origin:0 50%;will-change:transform;
+  animation:ld-door 16s ease-in-out -2.4s infinite}
+.ld-door svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ld-blue .ld-panel{fill:#5d9fc7}
+.ld-grey .ld-panel{fill:#898989}
 .ld-grid{fill:#f4f4f4}
-
-/* one clock, twice per cycle: the door opens, the R turns to the other colours while it stands open, the door shuts */
-@keyframes ld-door{
-  0%,4%,46%,54%,96%,100%{transform:none}
-  18%,32%,68%,82%{transform:rotateY(-72deg)}}
+/* the colour change: the grey copies fade in over the blue on the footer's tone clock (ft-tone, as opacity) */
+.ld-grey{opacity:0;will-change:opacity;animation:ld-tone 16s ease-in-out -2.4s infinite}
 @keyframes ld-tone{
-  0%,18%,82%,100%{--ld-tone:0}
-  32%,68%{--ld-tone:1}}
-@media (prefers-reduced-motion:reduce){.ld-logo,.ld-door{animation:none}}
+  0%,25%,86.875%,100%{opacity:0}
+  36.875%,75%{opacity:1}}
+/* the footer's door swing (footer.css), repeated here so the loader doesn't wait on the footer's stylesheet */
+@keyframes ld-door{
+  0%,17.5%,45.875%,67.5%,95.875%,100%{transform:none}
+  25%,36.875%,75%,86.875%{transform:rotateY(-72deg)}}
+@media (prefers-reduced-motion:reduce){.ld-door,.ld-grey{animation:none}}

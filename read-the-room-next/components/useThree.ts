@@ -77,10 +77,32 @@ const started = new Set<string>();
 
 // Each scene binds its own listeners and render loop, so start it exactly
 // once per page load (guards against React re-running effects).
+// The scenes are started one at a time, each in its own task, instead of all in the one task that mounts the page:
+// building a dozen models at once held the page up for a second or more after every reload, and the loading screen
+// with it. In turn, the page gets a frame between models.
+const queue: (() => void)[] = [];
+let pumping = false;
+function pump() {
+  const next = queue.shift();
+  if (!next) {
+    pumping = false;
+    return;
+  }
+  try {
+    next();
+  } finally {
+    setTimeout(pump, 0);
+  }
+}
+
 export function useThree(key: string, init: (t: typeof T) => void) {
   useEffect(() => {
     if (started.has(key)) return;
     started.add(key);
-    init(T);
+    queue.push(() => init(T));
+    if (!pumping) {
+      pumping = true;
+      setTimeout(pump, 0);
+    }
   }, [key, init]);
 }
