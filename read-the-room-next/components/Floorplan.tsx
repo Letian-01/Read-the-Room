@@ -24,7 +24,7 @@ const ROOMS: Room[] = [
   { id: "living", label: "Living room", dx: -69.28, dy: -6.96, zones: [[358.6, 227.2, 917.7, 498.1], [357.8, 497.9, 533.6, 540.4]], notes: [945, 268, 1108, 435] },
   { id: "objects", label: "Objects", dx: 49.15, dy: -8.77, zones: [[356.9, 540.4, 536.9, 792.8]], notes: [30, 563, 416, 786] },
   { id: "bedroom", label: "Bedroom", dx: -66.85, dy: -25.36, zones: [[544.8, 496.9, 920.4, 790.4]], notes: [952, 553, 1108, 747] },
-  { id: "kitchen", label: "Kitchen", dx: 44.61, dy: -8.02, zones: [[199.9, 552.8, 356.9, 792.8]], notes: [30, 598, 313, 746] },
+  { id: "kitchen", label: "Kitchen", dx: 44.61, dy: -8.02, zones: [[204, 557, 352, 788]], notes: [30, 598, 313, 746] },
 ];
 
 // each artboard carries its own .cls-N styles: give every file its own prefix so they don't restyle each other,
@@ -49,7 +49,16 @@ const frame = (r: Room): Box => {
   return [Math.min(...all.map((b) => b[0])) - m, Math.min(...all.map((b) => b[1])) - m, Math.max(...all.map((b) => b[2])) + m, Math.max(...all.map((b) => b[3])) + m];
 };
 
-const inside = (r: Room, p: { x: number; y: number }) => r.zones.some(([x0, y0, x1, y1]) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1);
+// The coloured floor shapes of each room on the plan, by their order in the FLOORPLAN artboard; a room is hovered only
+// on these. The kitchen floor isn't coloured, so it keeps its floor box (its zone) instead.
+const FILLS: Record<string, number[]> = { living: [0, 3, 5], objects: [1], bedroom: [2], entry: [4] };
+type Fills = Record<string, SVGGeometryElement[]>;
+
+const inside = (fills: Fills, r: Room, p: { x: number; y: number }) => {
+  const els = fills[r.id];
+  if (els?.length) return els.some((el) => el.isPointInFill(new DOMPoint(p.x, p.y)));
+  return r.zones.some(([x0, y0, x1, y1]) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1);
+};
 
 // Gather a room artboard's callouts so they can animate: the numbered circles and labels go into a group that
 // slides out from the plan, and each leader line is drawn from its object out to its label.
@@ -102,8 +111,11 @@ function rig(svg: SVGSVGElement, r: Room) {
 export default function Floorplan() {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const [svgs, setSvgs] = useState<{ plan: string; rooms: Record<string, string> } | null>(null);
+  // the markup is kept as {__html} objects made once, so re-rendering on hover never rewrites the drawings
+  // (which would drop the callout rigging and the floor shapes the hover reads)
+  const [svgs, setSvgs] = useState<{ plan: { __html: string }; rooms: Record<string, { __html: string }> } | null>(null);
   const [on, setOn] = useState<string | null>(null);
+  const fills = useRef<Fills>({});
 
   useEffect(() => {
     let live = true;
@@ -111,8 +123,8 @@ export default function Floorplan() {
     Promise.all([get("floorplan"), ...ROOMS.map((r) => get(r.id))]).then(([plan, ...rooms]) => {
       if (!live) return;
       setSvgs({
-        plan: prep(plan, "fp-"),
-        rooms: Object.fromEntries(ROOMS.map((r, i) => [r.id, prep(rooms[i], `fp${i}-`, r.dx, r.dy)])),
+        plan: { __html: prep(plan, "fp-") },
+        rooms: Object.fromEntries(ROOMS.map((r, i) => [r.id, { __html: prep(rooms[i], `fp${i}-`, r.dx, r.dy) }])),
       });
     });
     return () => {
@@ -123,6 +135,8 @@ export default function Floorplan() {
   useEffect(() => {
     if (!svgs) return;
     stage.current?.querySelectorAll<SVGSVGElement>(".fp-room svg").forEach((svg, i) => rig(svg, ROOMS[i]));
+    const shapes = [...(stage.current?.querySelector(".fp-plan svg")?.children ?? [])].filter((el) => el.tagName !== "defs");
+    fills.current = Object.fromEntries(Object.entries(FILLS).map(([id, ix]) => [id, ix.map((i) => shapes[i] as SVGGeometryElement)]));
   }, [svgs]);
 
   // The plan at rest, in the stage's pixels: k is its scale, ox/oy where its corner sits
@@ -150,10 +164,10 @@ export default function Floorplan() {
     if (cur) {
       const m = el.querySelector<SVGSVGElement>(".fp-plan svg")?.getScreenCTM();
       const pv = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : p0;
-      if (!inside(cur, p0) && !inside(cur, pv)) setOn(null);
+      if (!inside(fills.current, cur, p0) && !inside(fills.current, cur, pv)) setOn(null);
       return;
     }
-    setOn(ROOMS.find((r) => inside(r, p0))?.id ?? null);
+    setOn(ROOMS.find((r) => inside(fills.current, r, p0))?.id ?? null);
   };
 
   // bring the room to the centre of the box and zoom in as far as its callouts still fit around it
@@ -176,9 +190,9 @@ export default function Floorplan() {
       <div className="fp-stage" ref={stage} style={{ transform }}>
         {svgs && (
           <>
-            <div className="fp-plan" dangerouslySetInnerHTML={{ __html: svgs.plan }} />
+            <div className="fp-plan" dangerouslySetInnerHTML={svgs.plan} />
             {ROOMS.map((r) => (
-              <div key={r.id} className="fp-room" data-on={on === r.id ? "" : undefined} dangerouslySetInnerHTML={{ __html: svgs.rooms[r.id] }} />
+              <div key={r.id} className="fp-room" data-on={on === r.id ? "" : undefined} dangerouslySetInnerHTML={svgs.rooms[r.id]} />
             ))}
           </>
         )}
