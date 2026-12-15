@@ -18,7 +18,9 @@
 /* the footer's whole logo box (3696 x 1569), placed so the R (its left 32%, centred at 16.04% across) sits in the
    middle of the screen */
 .ld-logo{position:absolute;width:var(--lw);aspect-ratio:3696.34/1569.08;
-  left:calc(50% - .16043 * var(--lw));top:50%;translate:0 -50%}
+  left:calc(50% - .16043 * var(--lw));top:50%;translate:0 -50%;
+  /* drawn at the footer's size, then scaled down as a whole about the R's centre, so the door's 3D swing looks just as it does there */
+  scale:.45;transform-origin:16.043% 50%}
 .ld-r{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
 .ld-blue .ld-frame{fill:#276aa5}
 .ld-blue .ld-doorway{fill:color-mix(in srgb,#276aa5 45%,#111);stroke:color-mix(in srgb,#276aa5 45%,#111)}
