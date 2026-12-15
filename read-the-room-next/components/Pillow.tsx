@@ -14,13 +14,13 @@ function Pillow() {
       <header>
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="06" kind="Pillowcase" />
-        <h1>Pillowcase</h1>
+        <h1>Sleep on it</h1>
         <p>Pillowcase with all of pros and cons from the day. Sleep on it!</p>
         <Spec rows={[["Matl", "SILK"], ["Room", "BEDROOM"], ["Dim", "20\u2033 x 30\u2033"], ["No.", "RTR-BED-01"]]} />
       </header>
 
       <section className="stage">
-        <div className="view" id="pillow-view"><div className="load" id="pillow-load">Loading model...</div><span className="hint">Pick Sleep on it to see it in use, drag to turn, scroll to zoom</span><Frame fig="06" name="Pillowcase" /></div>
+        <div className="view" id="pillow-view"><div className="load" id="pillow-load">Loading model...</div><span className="hint">Pick Sleep on it to see it in use, drag to turn, scroll to zoom</span><Frame fig="06" name="Sleep on it" /></div>
       </section>
 
       <section className="ctrl">

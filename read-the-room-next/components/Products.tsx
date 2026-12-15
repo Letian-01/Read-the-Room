@@ -20,8 +20,8 @@ const TABS = [
   { id: "switch", no: "RTR-LIV-01", label: "Mode Switch", kind: "Switch plate", line: "Light switch cover, light / dark" },
   { id: "doormat", no: "RTR-ENT-03", label: "2-Factor", kind: "Doormat", line: "Plush mat with a text CAPTCHA" },
   { id: "terms", no: "RTR-ENT-01", label: "Come In!", kind: "Doormat", line: "Plush mat with terms and conditions" },
-  { id: "pillow", no: "RTR-BED-01", label: "Pillowcase", kind: "Pillowcase", line: "Cotton case embroidered with thought bubbles" },
-  { id: "scales", no: "RTR-BED-01 B", label: "Pillowcase, Scales", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
+  { id: "pillow", no: "RTR-BED-01", label: "Sleep on it", kind: "Pillowcase", line: "Cotton case embroidered with thought bubbles" },
+  { id: "scales", no: "RTR-BED-01 B", label: "Pros and Cons", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
   { id: "mailbox", no: "RTR-ENT-02", label: "New Mail", kind: "Mailbox", line: "Post mailbox with an unsubscribe geocache" },
   { id: "umbrella", no: "RTR-OBJ-03", label: "Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
 ] as const;
