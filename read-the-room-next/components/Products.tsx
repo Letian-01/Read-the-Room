@@ -10,6 +10,7 @@ import Pillow from "./Pillow";
 import ScalePillow from "./ScalePillow";
 import Mailbox from "./Mailbox";
 import Umbrella from "./Umbrella";
+import Mug from "./Mug";
 import Shop from "./Shop";
 import Welcome from "./Welcome";
 import SiteHeader from "./SiteHeader";
@@ -27,6 +28,7 @@ const TABS = [
   { id: "scales", no: "RTR-BED-01 B", label: "Pros & Cons", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
   { id: "mailbox", no: "RTR-ENT-02", label: "New Mail", kind: "Mailbox", line: "Post mailbox with an unsubscribe geocache" },
   { id: "umbrella", no: "RTR-OBJ-03", label: "Forecast Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
+  { id: "mug", no: "RTR-KIT-02", label: "Please Hold Mug", kind: "Coffee mug", line: "Ceramic mug with no flat bottom, so it has to be held" },
 ] as const;
 // "shop" is the home page: the welcome screen, then the shop below it; the product tabs open from its cards
 type Tab = "shop" | "checkout" | (typeof TABS)[number]["id"];
@@ -108,6 +110,10 @@ export default function Products() {
       <div className={stage(tab, "umbrella")} id="p-umbrella" hidden={!shown(tab, "umbrella")}>
         <Umbrella />
         <AddToCart id="umbrella" />
+      </div>
+      <div className={stage(tab, "mug")} id="p-mug" hidden={!shown(tab, "mug")}>
+        <Mug />
+        <AddToCart id="mug" />
       </div>
       <Footer items={TABS} />
       <CartPanel items={TABS} />

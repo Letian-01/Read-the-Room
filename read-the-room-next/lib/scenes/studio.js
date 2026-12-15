@@ -162,6 +162,7 @@ const BY_NAME = {
   AdhesivePad: 'foam', LogSheet: 'paper', Label: 'paper', Pencil: 'wood', Lead: 'graphite', Gasket: 'rubber',
   Shaft: 'metal', WhitePlastic: 'plastic', CanopyTop: 'nylon', Rib: 'darkmetal',
   MatPrint: 'fur', MatPile: 'fur', MatBacking: 'rubber',
+  MugGlaze: 'ceramic', MugPrint: 'ceramic',
 };
 // a part printed from a texture sheet: the kind of the sheet cells its uvs fall in
 function sheetKind(mesh, mat){
@@ -189,6 +190,7 @@ const STAGES = [
   [(s)=>s.getObjectByName('PillowTop'), { unit: 2, ground: 0 }],
   [(s)=>s.getObjectByName('FlagBlade'), { unit: 1, ground: 0 }],
   [(s)=>s.getObjectByName('CanopyTop'), { unit: 1, ground: false }],
+  [(s)=>s.getObjectByName('PleaseHoldMug'), { unit: 1, ground: 0 }],
 ];
 
 export function studioT(THREE){
