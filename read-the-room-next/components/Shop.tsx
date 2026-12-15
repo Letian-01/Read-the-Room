@@ -2,23 +2,13 @@
 // so Products' hashchange handler opens the matching tab.
 
 import { useEffect, useRef, useState } from "react";
-import Logo from "./Logo";
+import { createPortal } from "react-dom";
+import { DRAWER_ID } from "./SiteHeader";
 import { CartButton } from "./Cart";
 import { OFFSTAGE_ZOOM } from "./useThree";
 
-// The logo flips light / dark. It goes through the Mode Switch's own buttons
-// so the switch model, its lighting and the page theme stay in step.
-function toggleTheme() {
-  const root = document.documentElement;
-  const dark = (root.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
-  const next = dark ? "light" : "dark";
-  const btn = document.querySelector<HTMLButtonElement>(`#p-switch [data-m="${next}"]`);
-  if (btn) btn.click();
-  else root.dataset.theme = next;
-}
-
 // crop tighter on the smaller objects so each fills its card
-const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86 };
+export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86 };
 
 export type ShopItem = { id: string; no: string; label: string; kind: string; line: string };
 
@@ -32,9 +22,52 @@ const ROOMS = [
 ] as const;
 const room = (p: ShopItem) => p.no.split("-")[1];
 
+// how far ahead of the shop the category bar drops out of the header, so it is down before the shop arrives
+export const DROP_LEAD = 200;
+// how much scrolling the drop is spread over, so the bar slides in more gently than the page moves
+const DROP_SPAN = 150;
+
 export default function Shop({ items, active }: { items: readonly ShopItem[]; active: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [cat, setCat] = useState<string | null>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+
+  // while the shop is the page, its bar sits in the header's drawer
+  useEffect(() => {
+    setSlot(active ? document.getElementById(DRAWER_ID) : null);
+  }, [active]);
+
+  // Scroll-linked (DROP_LEAD px early): the bar drops out of the header as the top of the shop rises to meet it. It starts once
+  // the shop is a bar's height below the header and is fully down when the shop reaches the header,
+  // so its own place (.shop-bar-slot) is under it by then. Scrolling back up draws it back in.
+  useEffect(() => {
+    if (!active || !slot) return;
+    let raf = 0;
+    const set = () => {
+      raf = 0;
+      const shop = root.current;
+      const bar = slot.firstElementChild as HTMLElement | null;
+      if (!shop || !bar) return;
+      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav")) || 0;
+      const h = bar.offsetHeight || 1;
+      const k = Math.min(1, Math.max(0, (nav + h + DROP_LEAD - shop.getBoundingClientRect().top) / DROP_SPAN));
+      document.documentElement.style.setProperty("--bar-h", `${h}px`);
+      slot.style.setProperty("--drop", String(k));
+      slot.toggleAttribute("data-open", k > 0);
+    };
+    const req = () => {
+      if (!raf) raf = requestAnimationFrame(set);
+    };
+    set();
+    window.addEventListener("scroll", req, { passive: true });
+    window.addEventListener("resize", req);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", req);
+      window.removeEventListener("resize", req);
+      slot.removeAttribute("data-open");
+    };
+  }, [active, slot]);
 
   // copy a centred square from each live product canvas into its card
   useEffect(() => {
@@ -66,32 +99,30 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
 
   return (
     <div className="shop" ref={root}>
-      <header className="shop-head">
-        <h1 className="shop-logo">
-          <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label="Read the Room. Switch between light and dark mode">
-            <Logo />
-          </button>
-        </h1>
-        <p>Objects that read the room. Each one is a live 3D model: pick a product to turn it, flip it and read it up close.</p>
-      </header>
-      <div className="shop-bar">
-        <div className="cats" role="group" aria-label="Category">
-          <b>Category</b>
-          <button type="button" aria-pressed={cat === null} onClick={() => setCat(null)}>
-            All objects
-          </button>
-          {ROOMS.map((r) => {
-            const n = items.filter((p) => room(p) === r.code).length;
-            return (
-              <button key={r.code} type="button" data-room={r.code} aria-pressed={cat === r.code} disabled={!n} onClick={() => setCat(cat === r.code ? null : r.code)}>
-                <i aria-hidden="true" />
-                {r.label}
+      {/* the category / cart bar lives in the fixed header's drawer; this keeps its place at the top of the shop */}
+      <div className="shop-bar-slot" aria-hidden="true" />
+      {slot &&
+        createPortal(
+          <div className="shop-bar">
+            <div className="cats" role="group" aria-label="Category">
+              <b>Category</b>
+              <button type="button" aria-pressed={cat === null} onClick={() => setCat(null)}>
+                All objects
               </button>
-            );
-          })}
-        </div>
-        <CartButton />
-      </div>
+              {ROOMS.map((r) => {
+                const n = items.filter((p) => room(p) === r.code).length;
+                return (
+                  <button key={r.code} type="button" data-room={r.code} aria-pressed={cat === r.code} disabled={!n} onClick={() => setCat(cat === r.code ? null : r.code)}>
+                    <i aria-hidden="true" />
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+            <CartButton />
+          </div>,
+          slot,
+        )}
       <ul className="shop-grid">
         {items.map((p, i) => (
           <li key={p.id} hidden={cat !== null && room(p) !== cat}>

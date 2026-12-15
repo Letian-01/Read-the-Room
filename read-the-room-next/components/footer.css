@@ -1,0 +1,147 @@
+/* ---------- footer: the site's own product tag, half a screen tall ----------
+   Paper ground (ink in dark mode, so the blue logo always reads) on a square grid of --u cells, opened by a 1px rule like the rest;
+   the logo set large in its own colours (logo.ai), a MATL / ROOM / DIM / NO. title block, and the products running past
+   on their own tag colours. */
+.ft{container-type:inline-size;background:light-dark(var(--c-paper),var(--c-ink));color:light-dark(var(--c-ink),var(--c-paper));
+  border-top:1px solid currentColor;transition:background-color .45s,color .45s;overflow-x:clip; /* clips the grid's run-out at the screen edges */
+  --ft-line:color-mix(in srgb,currentColor 16%,transparent);
+  --ft-tile-line:color-mix(in srgb,var(--c-paper) 28%,transparent);
+  /* the logo's two blues, from logo.ai */
+  --logo-dark:#276aa5;--logo-light:#5d9fc7;--logo-grid:#f4f4f4;
+  /* the other logo the door turns it to: the greys (logo_logo-grey / logo_greys). In dark mode the ground is ink #333,
+     the grey logo's own dark, so there its dark is lifted to a light grey to stay readable. */
+  --alt-dark:light-dark(#333,#c4c4c4);--alt-light:#898989;
+}
+.ft-in{--u:max(18px,calc(100cqi / 40));min-height:50vh;min-height:50svh;max-width:1560px;margin:0 auto;padding:calc(2 * var(--u)) var(--pad) 0;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,calc(14 * var(--u)));grid-template-rows:1fr auto;
+  grid-template-areas:"logo block" "base base";column-gap:calc(2 * var(--u));position:relative;isolation:isolate}
+/* the drawn grid runs out to the screen edges on wide screens: it's drawn on a layer reaching 100vw past each side of the
+   (centred, 1560px max) content, still counted from the content's left edge, so every cell stays where it was */
+.ft-in::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:-100vw;right:-100vw;pointer-events:none;
+  background-image:linear-gradient(var(--ft-line) 1px,transparent 1px),linear-gradient(90deg,var(--ft-line) 1px,transparent 1px);
+  background-size:var(--u) var(--u);background-position:calc(100vw - 1px) -1px}
+
+/* the logo, large; R in sky, the wordmark in paper */
+.ft-logo{grid-area:logo;align-self:end;padding-bottom:calc(2 * var(--u));position:relative}
+/* a box the size of the logo, holding the door over the R's inside (panel bounds in the logo's 3696 x 1569 viewBox) */
+.ft-doorbox{position:absolute;left:0;top:0;width:100%;max-width:calc(26 * var(--u));aspect-ratio:3696.34/1569.08;
+  pointer-events:none;perspective:420px;perspective-origin:16% 59%}
+.ft-logo .ft-door{position:absolute;left:8.124%;top:19.155%;width:15.858%;height:80.082%;max-width:none}
+.ft-logo svg{display:block;width:100%;max-width:calc(26 * var(--u));height:auto;overflow:visible}
+.ft-logo .ft-mark > g > g{transform-box:fill-box;transform-origin:50% 100%} /* each letter's own wrapper, so its path keeps its transform */
+.ft-logo .ft-mark > g:first-child{fill:var(--logo-dark)} /* the R in dark blue, its door panel light blue, the window grid off-white (from logo_logo-blue.svg) */
+/* the wordmark: "read" and "room" light, "the" dark */
+/* each letter mixes its own blue and grey by its own --tone, so the colour change can run across them one by one */
+.ft-logo .ft-mark > g:nth-child(2) > g > path{--lc:color-mix(in srgb,var(--alt-light) calc(var(--tone) * 100%),#5d9fc7);fill:var(--lc)}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(n+5):nth-child(-n+7) > path{--lc:color-mix(in srgb,var(--alt-dark) calc(var(--tone) * 100%),#276aa5)}
+
+/* title block, as on the tags: a tiny bold label top left, a large thin value set right */
+.ft-block{grid-area:block;align-self:end;margin:0 0 calc(2 * var(--u));display:grid;grid-template-columns:1fr 1fr;border:1px solid currentColor}
+.ft-block div{display:flex;flex-direction:column;justify-content:space-between;min-height:calc(3 * var(--u));padding:6px 10px 8px}
+.ft-block div:nth-child(odd){border-right:1px solid currentColor}
+.ft-block div:nth-child(-n+2){border-bottom:1px solid currentColor}
+.ft-block dt{font:130 9.5px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase}
+.ft-block dd{margin:0;font:25 clamp(17px,1.5vw,24px)/1.1 var(--sans);text-align:right}
+
+/* the bottom line */
+.ft-base{grid-area:base;display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;padding:14px 0 20px;font:55 11px var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.ft-base span{margin-right:auto}
+.ft-base a,.ft-base button{color:inherit;text-decoration:none;font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;margin:0;min-height:0;height:auto;cursor:pointer}
+.ft-base a::after{content:" \2192"}
+.ft-base button::after{content:" \2191"}
+@media (hover:hover){.ft-base a:hover,.ft-base button:hover{text-decoration:underline;text-underline-offset:3px;background:none;color:inherit}}
+
+@media (max-width:760px){
+  .ft-in{--u:max(16px,calc(100cqi / 20));grid-template-columns:minmax(0,1fr);grid-template-areas:"logo" "block" "base"}
+  .ft-logo{padding-bottom:var(--u)}
+}
+
+/* ---------- grid: the footer's drawn grid is its layout grid (the grid system in globals.css) ----------
+   Lines run from the content's left edge (tag convention: a line covers [k·u - 1px, k·u]). The logo column is a whole
+   number of cells, the title block 14 x 6 cells, the bottom line 2 under a full-width rule; the logo row is rounded up
+   to whole cells, so every rule, box and baseline lands on a line and the footer ends on one. */
+.ft-in{--cw:calc(min(100cqi,1560px) - 2 * var(--pad));
+  --lw:min(calc(30 * var(--u)),round(down,var(--cw) - 16 * var(--u),var(--u)));
+  min-height:round(up,50svh,var(--u));
+  grid-template-columns:var(--lw) calc(14 * var(--u));justify-content:start;
+  column-gap:round(down,var(--cw) - var(--lw) - 14 * var(--u),var(--u));
+  grid-template-rows:minmax(calc(round(up,var(--lw) / 2.3557,var(--u)) + 2 * var(--u)),1fr) auto;
+}
+.ft-in::before{background-position:calc(100vw + var(--pad) - 1px) -1px}
+.ft-logo svg,.ft-doorbox{width:var(--lw);max-width:none}
+/* title block: two by two cells of 7 x 3; label stands on the cell's first line, value on its second */
+.ft-block{justify-self:start;box-sizing:border-box;width:calc(14 * var(--u) + 1px);height:calc(6 * var(--u) + 1px);margin:0 0 calc(2 * var(--u)) -1px;
+  grid-template-columns:calc(7 * var(--u)) minmax(0,1fr);grid-template-rows:calc(3 * var(--u)) minmax(0,1fr)}
+.ft-block div{display:block;min-height:0;padding:0 10px}
+.ft-block :is(dt,dd){line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em);white-space:nowrap}
+/* bottom line: a full-width rule on a line closing off the logo and title block, the text on the first line under it, one cell below */
+.ft-base{gap:0 32px;align-items:start;margin:-1px calc(-1 * var(--pad)) 0;padding:0 var(--pad) var(--u);border-top:1px solid currentColor;line-height:var(--u)}
+/* the rule runs on out to the screen edges too */
+.ft-base{position:relative}
+.ft-base::before{content:"";position:absolute;top:-1px;left:-100vw;right:-100vw;height:1px;background:currentColor}
+.ft-base > *{position:relative;top:calc(var(--u) / 2 - .36em)}
+@media (max-width:760px){
+  .ft-in{--lw:min(calc(26 * var(--u)),round(down,var(--cw),var(--u)));grid-template-columns:var(--lw);
+    grid-template-rows:calc(round(up,var(--lw) / 2.3557,var(--u)) + var(--u)) auto auto}
+  .ft-block{margin-top:-1px}
+}
+
+/* ---------- the animation ----------
+   The logo and wordmark are simply there (no entrance). Each time the R's door opens, the letters change to the other
+   colours one by one, left to right: each letter slides out to the left, takes the new colour, and slides back in from the left
+   to its own place, then holds it until the next door. Nothing moves until the footer is in view;
+   reduced motion turns all of it off and shows it still. */
+/* each letter sits in a clip of its own box (set by FooterLogo), so it slides out of sight to the left and back in */
+.ft-logo .ft-mark > g:nth-child(2) > g > path{transform-box:fill-box;animation:ft-wipe 16s ease-in-out calc(2.4s + var(--i) * 110ms) infinite paused}
+.ft[data-in] .ft-logo .ft-mark > g > g{animation-play-state:running}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(1){--i:0}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(2){--i:1}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(3){--i:2}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(4){--i:3}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(5){--i:4}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(6){--i:5}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(7){--i:6}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(8){--i:7}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(9){--i:8}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(10){--i:9}
+.ft-logo .ft-mark > g:nth-child(2) > g:nth-child(11){--i:10}
+
+
+/* ---------- the door ----------
+   The R's inside swings open on its stem every 8s; while it stands open the logo turns to its
+   other colours, so it alternates blue and grey, one door at a time. --tone (0 blue, 1 grey) is registered so the
+   colours fade rather than jump. */
+@property --tone{syntax:"<number>";inherits:true;initial-value:0}
+.ft-doorway{fill:color-mix(in srgb,var(--logo-dark) 45%,#111);
+  /* the R's opening (top at y 520.29) starts a unit above the door panel (521.35), which left a hairline of ground showing
+     along the top of the doorway; a stroke in the doorway's own colour closes it, in the blue and the grey logo alike */
+  stroke:color-mix(in srgb,var(--logo-dark) 45%,#111);stroke-width:3;stroke-linejoin:round}
+/* the door's own svg turns on the hinge (its left edge, the stem's inner edge); its colours come from .ft-logo below */
+.ft-door{transform-origin:0 50%;animation:ft-door 16s ease-in-out 2.4s infinite paused}
+/* one colour clock for the R, its doorway and the door: --tone runs on the logo box they all sit in, so the door can
+   never show the other colourway from its frame (blue R, #5d9fc7 door; grey R, #898989 door; the grid #f4f4f4 in both) */
+.ft-logo{animation:ft-tone 16s ease-in-out 2.4s infinite paused;
+  --logo-dark:color-mix(in srgb,var(--alt-dark) calc(var(--tone) * 100%),#276aa5);
+  --logo-light:color-mix(in srgb,var(--alt-light) calc(var(--tone) * 100%),#5d9fc7)}
+.ft[data-in] .ft-door,.ft[data-in] .ft-logo{animation-play-state:running}
+/* One cycle, twice per 16s (blue to grey, then back): the door opens (1.2s); once it stands open the letters slide out to
+   the left and back in with the new colour, one by one 110ms apart, .8s each; the R and door change colour over the same
+   1.9s, finishing as the last letter is back in place; then the door shuts (1.44s), leaving logo and wordmark in one
+   colourway until the next cycle. 1% = .16s. Door opens 17.5-25%, letters 25-36.875%, door shuts 36.875-45.875%;
+   again from 67.5%. */
+@keyframes ft-door{
+  0%,17.5%,45.875%,67.5%,95.875%,100%{transform:none}
+  25%,36.875%,75%,86.875%{transform:rotateY(-72deg)}}
+@keyframes ft-tone{
+  0%,25%,86.875%,100%{--tone:0}
+  36.875%,75%{--tone:1}}
+/* each letter: out to the left (.4s), switches colour while out of sight, back in (.4s); its own delay staggers it */
+@keyframes ft-wipe{
+  0%,25%{translate:0 0;--tone:0;animation-timing-function:ease-in}
+  27.5%{translate:-101% 0;--tone:0}
+  27.51%{translate:-101% 0;--tone:1;animation-timing-function:ease-out}
+  30%,75%{translate:0 0;--tone:1;animation-timing-function:ease-in}
+  77.5%{translate:-101% 0;--tone:1}
+  77.51%{translate:-101% 0;--tone:0;animation-timing-function:ease-out}
+  80%,100%{translate:0 0;--tone:0}}
+@media (prefers-reduced-motion:reduce){.ft-door,.ft-logo,.ft-logo .ft-mark > g:nth-child(2) > g > path{animation:none}}

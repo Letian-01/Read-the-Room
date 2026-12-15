@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { studioT } from "../lib/scenes/studio";
 
 // Turntable rules for every product viewer:
 // - it is on, at the default view, whenever the shop or a product page is opened;
@@ -17,9 +18,14 @@ const spinButtons = (scope: ParentNode, pressed: string) =>
 // crops in by the same factor, so the model shows at the same size, uncut.
 export const OFFSTAGE_ZOOM = 0.7;
 
+// Every viewer's controls, by its canvas, so the welcome page can read and pace a turntable.
+const CONTROLS = new WeakMap<Element, OrbitControls>();
+export const controlsFor = (canvas: Element | null) => (canvas ? CONTROLS.get(canvas) : undefined);
+
 class ProductControls extends OrbitControls {
   constructor(...args: ConstructorParameters<typeof OrbitControls>) {
     super(...args);
+    CONTROLS.set(this.domElement as Element, this);
     const update = this.update;
     this.update = () => {
       const cam = this.object as THREE.PerspectiveCamera;
@@ -64,7 +70,8 @@ if (typeof window !== "undefined") {
 
 // The original scenes were written against the global THREE build with
 // OrbitControls attached, so hand them the same shape.
-const T = { ...THREE, OrbitControls: ProductControls };
+// studioT: the studio-real surfaces, light and sharp prints (see lib/scenes/studio.js)
+const T = { ...(studioT(THREE) as typeof THREE), OrbitControls: ProductControls };
 
 const started = new Set<string>();
 

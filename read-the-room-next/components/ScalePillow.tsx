@@ -14,13 +14,13 @@ function ScalePillow() {
       <header>
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="07" kind="Pillowcase" />
-        <h1>Pros and Cons</h1>
+        <h1>Pros &amp; Cons</h1>
         <p>Pillowcase that weighs the pros of the day against the cons. Sleep on it!</p>
         <Spec rows={[["Matl", "SILK"], ["Room", "BEDROOM"], ["Dim", "20\u2033 x 30\u2033"], ["No.", "RTR-BED-01 B"]]} />
       </header>
 
       <section className="stage">
-        <div className="view" id="scales-view"><div className="load" id="scales-load">Loading model...</div><span className="hint">Pick Sleep on it to see it in use, drag to turn, scroll to zoom</span><Frame fig="07" name="Pros and Cons" /></div>
+        <div className="view" id="scales-view"><div className="load" id="scales-load">Loading model...</div><span className="hint">Pick Sleep on it to see it in use, drag to turn, scroll to zoom</span><Frame fig="07" name="Pros & Cons" /></div>
       </section>
 
       <section className="ctrl">

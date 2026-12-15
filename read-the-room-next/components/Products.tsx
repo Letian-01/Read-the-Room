@@ -11,6 +11,9 @@ import ScalePillow from "./ScalePillow";
 import Mailbox from "./Mailbox";
 import Umbrella from "./Umbrella";
 import Shop from "./Shop";
+import Welcome from "./Welcome";
+import SiteHeader from "./SiteHeader";
+import Footer from "./Footer";
 import { AddToCart, CartPanel } from "./Cart";
 import Checkout from "./Checkout";
 
@@ -21,11 +24,11 @@ const TABS = [
   { id: "doormat", no: "RTR-ENT-03", label: "2-Factor", kind: "Doormat", line: "Plush mat with a text CAPTCHA" },
   { id: "terms", no: "RTR-ENT-01", label: "Come In!", kind: "Doormat", line: "Plush mat with terms and conditions" },
   { id: "pillow", no: "RTR-BED-01", label: "Sleep on it", kind: "Pillowcase", line: "Cotton case embroidered with thought bubbles" },
-  { id: "scales", no: "RTR-BED-01 B", label: "Pros and Cons", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
+  { id: "scales", no: "RTR-BED-01 B", label: "Pros & Cons", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
   { id: "mailbox", no: "RTR-ENT-02", label: "New Mail", kind: "Mailbox", line: "Post mailbox with an unsubscribe geocache" },
-  { id: "umbrella", no: "RTR-OBJ-03", label: "Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
+  { id: "umbrella", no: "RTR-OBJ-03", label: "Forecast Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
 ] as const;
-// "shop" is the home page; the product tabs open from its cards
+// "shop" is the home page: the welcome screen, then the shop below it; the product tabs open from its cards
 type Tab = "shop" | "checkout" | (typeof TABS)[number]["id"];
 
 const fromHash = (): Tab => {
@@ -49,16 +52,22 @@ export default function Products() {
   }, []);
 
   // canvases in a hidden tab have no size; nudge them to re-measure
-  // and start each page at the top
+  // and start each page at the top; #shop (the "All objects" links) skips the welcome screen to the shop itself
   useEffect(() => {
     window.dispatchEvent(new Event("resize"));
-    window.scrollTo(0, 0);
+    const shop = window.location.hash === "#shop" ? document.querySelector<HTMLElement>("#p-shop .shop") : null;
+    // the shop lands right under the fixed header, its bar already down
+    const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav")) || 0;
+    window.scrollTo(0, shop ? shop.getBoundingClientRect().top + window.scrollY - nav : 0);
   }, [tab]);
 
 
   return (
     <>
+      {/* the header is on the home page (welcome and shop) only; product pages and checkout go without */}
+      {tab === "shop" && <SiteHeader />}
       <div id="p-shop" hidden={tab !== "shop"}>
+        <Welcome items={TABS} active={tab === "shop"} />
         <Shop items={TABS} active={tab === "shop"} />
       </div>
       <div id="p-checkout" hidden={tab !== "checkout"}>
@@ -100,6 +109,7 @@ export default function Products() {
         <Umbrella />
         <AddToCart id="umbrella" />
       </div>
+      <Footer items={TABS} />
       <CartPanel items={TABS} />
     </>
   );

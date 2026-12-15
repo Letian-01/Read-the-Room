@@ -16,7 +16,7 @@ function Mailbox() {
         <Eyebrow n="08" kind="Mailbox" />
         <h1>New Mail</h1>
         <p>Mailbox with an unsubscribe option hidden behind geocaching problem-solving.</p>
-        <Spec rows={[["Matl", "STEEL, WOOD"], ["Room", "ENTRY"], ["Dim", "17″ x 7″ x 57″"], ["No.", "RTR-ENT-02"]]} />
+        <Spec rows={[["Matl", "STEEL, WOOD"], ["Room", "ENTRY"], ["Dim", "17″ x 7″ x 33″"], ["No.", "RTR-ENT-02"]]} />
       </header>
 
       <section className="stage">

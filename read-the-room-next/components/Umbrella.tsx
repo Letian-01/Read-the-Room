@@ -14,13 +14,13 @@ function Umbrella() {
       <header>
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="09" kind="Umbrella" />
-        <h1>Umbrella</h1>
-        <p>Get the forecast in real time. Plain white outside, with the forecast printed underneath, so it only shows once it's open.</p>
+        <h1>Forecast Umbrella</h1>
+        <p>Get the forecast in real time. Plain white outside, with a live forecast app underneath, so it only shows once it's open.</p>
         <Spec rows={[["Matl", "--"], ["Room", "OBJECTS"], ["Dim", "37″"], ["No.", "RTR-OBJ-03"]]} />
       </header>
 
       <section className="stage">
-        <div className="view" id="umbrella-view"><div className="load" id="umbrella-load">Loading model...</div><span className="hint">Click the canopy to open or close it, drag to turn, scroll to zoom</span><Frame fig="09" name="Umbrella" /></div>
+        <div className="view" id="umbrella-view"><div className="load" id="umbrella-load">Loading model...</div><span className="hint">Tap the forecast underneath to use it, click the white top to open or close it, drag to turn, scroll to zoom</span><Frame fig="09" name="Forecast Umbrella" /></div>
       </section>
 
       <section className="ctrl">

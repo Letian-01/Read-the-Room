@@ -138,7 +138,7 @@ function loop(now){
   if (Math.abs(target - tilt) > .05){ tilt += (target - tilt)*Math.min(1, dt*(reduce?60:4)); applyTilt(tilt); range.value = Math.round(tilt); }
   ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
 }
-document.getElementById('blind-load').remove(); size(); requestAnimationFrame(loop);
+document.getElementById('blind-load')?.remove(); size(); requestAnimationFrame(loop);
 
 // ---------- controls ----------
 const press = (el,on)=>el.setAttribute('aria-pressed', on);

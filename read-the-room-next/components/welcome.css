@@ -1,0 +1,27 @@
+/* ---------- welcome: the top of the home page, one screen tall, above the shop ----------
+   Logo and a line on paper, then the featured model alone: it turns a full circle and dissolves into the next. */
+.welcome{position:relative;max-width:1560px;margin:0 auto;padding:0 var(--pad);height:calc(100vh - var(--nav));height:calc(100svh - var(--nav));min-height:400px;
+  display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:20px;padding-top:12px}
+/* the logo and line are the site header now (SiteHeader, fixed above); the welcome screen fills what is left of the screen below it */
+
+/* the product alone: a square, as large as the screen allows, no ground, no text */
+/* the stage: the full width and the full height between the header and the bar; each product is sized and
+   centred inside it by Welcome (the wide, flat ones can run out past a square to the sides) */
+.wl-tag{justify-self:stretch;align-self:stretch;position:relative;display:block;min-height:0}
+.wl-tag:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.wl-tag img,.wl-tag canvas{position:absolute;inset:0;width:100%;height:100%}
+.wl-tag img{inset:6% auto;left:50%;width:auto;height:88%;aspect-ratio:1;object-fit:contain;transform:translateX(-50%)}
+
+/* scroll on to the shop */
+.wl-down{justify-self:stretch;display:flex;justify-content:space-between;align-items:center;min-height:0;height:auto;margin:0;padding:12px 0 20px;
+  border:0;border-top:1px solid var(--rule);background:none;font:55 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.wl-down::after{content:"\2193";font-size:15px;letter-spacing:0;transition:transform .25s}
+.wl-down:hover{background:none;color:var(--blue)}
+@media (hover:hover){.wl-down:hover::after{transform:translateY(3px)}}
+
+/* the product shows through the fixed header, under its logo and line, while nothing else does: on the home page
+   the header's paper is cleared and drawn by .wl-paper instead, one layer down, with the product between the two.
+   Header 20 > product 19 > paper 18 > the rest of the page. */
+html[data-wl] .site-head{background-color:transparent}
+.wl-paper{position:fixed;top:0;left:0;right:0;height:var(--nav);z-index:18;background:var(--paper);transition:background-color .45s;pointer-events:none}
+.wl-tag{z-index:19}

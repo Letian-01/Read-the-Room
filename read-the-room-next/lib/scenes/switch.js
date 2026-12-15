@@ -1,5 +1,7 @@
 // switch scene, ported unchanged from the original artifact's inline script.
 // Runs once in the browser after the product markup is mounted.
+import { creased } from './real';
+
 export function initSwitch(T) {
 
 // T is three.js plus OrbitControls, passed in by the component
@@ -68,7 +70,7 @@ const plateGeo = new T.ExtrudeGeometry(sh, {depth:DEP, bevelEnabled:true, bevelT
   order.forEach(push); for (let i=sides.start;i<sides.start+sides.count;i+=3) push(i);
   plateGeo.setAttribute('position', new T.Float32BufferAttribute(pos,3)); plateGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs,2));
   plateGeo.addGroup(0, front.length*3, 0); plateGeo.addGroup(front.length*3, rest.length*3, 1); plateGeo.addGroup((front.length+rest.length)*3, sides.count, 2);
-  plateGeo.computeVertexNormals();
+  plateGeo.computeVertexNormals(); creased(plateGeo);   // smooth bevels, crisp edges
 }
 const plate = part(plateGeo, ['plate_front','plate_back','plate_side']); plate.name = 'WallPlate'; plate.position.z = -DEP - BT; model.add(plate);
 const FZ = 0;                                         // plate front surface sits at z = 0

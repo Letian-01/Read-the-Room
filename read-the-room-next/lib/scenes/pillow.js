@@ -164,7 +164,7 @@ const cam = new T.PerspectiveCamera(30, 1, .1, 300);
 
 // ---------- pillow: two quilted surfaces pinched together at a seam ----------
 // u, v run -1..1 across the footprint; the puff falls to zero at the seam, so the corners pinch into ears.
-const NU = 18, NV = 11, H = 1.5, HB = .55, SEAM = .62;
+const NU = 96, NV = 60, H = 1.5, HB = .55, SEAM = .62;
 const puff = (u, v)=>Math.pow(Math.max(0, 1 - Math.abs(u)**3.2), .55) * Math.pow(Math.max(0, 1 - Math.abs(v)**2.6), .6);
 // a few loose folds, stronger near the edges where the case gathers
 const fold = (u, v)=>{ const e = Math.max(Math.abs(u), Math.abs(v))**2;
@@ -218,9 +218,9 @@ const S = .0108, END = 90;   // END: how far the rounded chest runs past the tra
 // twist > 0 turns the head a quarter turn about the neck, as when lying on your back with your cheek on the pillow
 function bustGeo(twist){
   // below the traced edge the chest rounds off like a carved bust, so no flat cut shows when it lies down
-  const ys = []; for (let y = 80; y < 886; y += y < 140 ? 6 : y < 600 ? 14 : 22) ys.push(y);
-  for (let k = 0; k < 6; k++) ys.push(886 + END*Math.sin(k/6*Math.PI/2));
-  const R = 12, pos = [], idx = [], AX = (420 - 450)*S;
+  const ys = []; for (let y = 80; y < 886; y += y < 140 ? 2 : y < 600 ? 4 : 6) ys.push(y);   // fine rings: a smooth head
+  for (let k = 0; k < 16; k++) ys.push(886 + END*Math.sin(k/16*Math.PI/2));
+  const R = 72, pos = [], idx = [], AX = (420 - 450)*S;
   const put = (x, y, z)=>{ // x, z in world units about the image's x = 450; y in image pixels
     const k = Math.min(1, Math.max(0, (720 - y)/170)), f = -twist * Math.PI/2 * k*k*(3 - 2*k);
     const dx = x - AX; pos.push(AX + dx*Math.cos(f) + z*Math.sin(f), (886 - y)*S, -dx*Math.sin(f) + z*Math.cos(f)); };
@@ -239,7 +239,7 @@ function bustGeo(twist){
   const base = pos.length/3; put((lerpAt(FE,886)/2 + lerpAt(BE,886)/2 - 450)*S, 886 + END, 0);
   const last = 1 + (ys.length - 1)*R; for (let j = 0; j < R; j++) idx.push(base, last + j, last + (j+1)%R);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-  const n = g.toNonIndexed(); n.computeVertexNormals(); return n;
+  g.computeVertexNormals(); return g;   // smooth shading
 }
 const INK = pixelMat(T, { color: 0x2a2a2a, cell: .06, lo: .5, hi: 1.1, side: T.DoubleSide, name:'Silhouette' });
 // asleep: on their back, shoulders flat, cheek in the dent and the face turned to the left,

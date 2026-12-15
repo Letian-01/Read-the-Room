@@ -1,6 +1,6 @@
 // Umbrella (RTR-OBJ-03, "Get the forecast in real time."): a plain white stick umbrella whose
-// underside is printed with a weather app's forecast panels, after the user's reference image.
-// The print lives only on the inside face of the canopy, so it shows only while the umbrella is
+// underside is a live weather app's screen, after the user's reference image.
+// The screen lives only on the inside face of the canopy, so it shows only while the umbrella is
 // open; folded, the white outside wraps round it. The canopy is one parametric mesh of eight gores
 // that the open / close control morphs, with the runner and stretchers following along the shaft.
 // Low-poly and low-res like the blind: few facets, and matte surfaces that ignore the scene light;
@@ -12,133 +12,173 @@ export function initUmbrella(T) {
 const ROOT = document.getElementById('p-umbrella');
 const view = document.getElementById('umbrella-view');
 
-// ---------- the forecast print: painted large, shrunk to texel size ----------
+// ---------- the forecast app: a live screen on the underside, painted large, shrunk to texel size ----------
+// It reads as a working weather app, not a print: it glows (unlit), keeps time to the second, the radar
+// sweeps, rain falls on the icons, countdowns run down, and a tap on a card presses it and flips °C / °F.
 const canvas = (w, h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const nearest = (t)=>{ t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.encoding = T.sRGBEncoding; return t; };
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
 const S = 2048, PBig = canvas(S, S), PSmall = canvas(768, 768), printMap = nearest(new T.CanvasTexture(PSmall));
 const GORES = 8, WEDGE = 2*Math.PI/GORES, TIP = S*.49;   // a rib tip sits TIP px from the print's centre
 
-const NAVY = '#1c2a3e', TILE = '#26374f', EDGE = '#3a4f6d', INK = '#f7f7f7', DIM = '#9fb3cc', SKY = '#6da0c6', SUN = '#f2c94c';
+const NAVY = '#16233a', DEEP = '#0d1626', CARD = 'rgba(255,255,255,.07)', EDGE = 'rgba(255,255,255,.16)', BAR = 'rgba(255,255,255,.14)',
+  INK = '#f7f7f7', DIM = '#a9bbd2', SKY = '#6da0c6', SUN = '#f2c94c', LIVE = '#7fc29b';
 
-// a few weather icons, drawn round (0, 0) at size s
+// app state: units, the card last tapped, and the clock the countdowns run from
+const app = { unit: 'C', tap: -1, tapAt: -1e9, t0: Date.now() };
+const RAIN_AT = app.t0 + 12*60e3, DRY_AT = app.t0 + 52*60e3;   // rain arrives in 12 min and stops 40 min later
+const deg = (c)=>`${Math.round(app.unit === 'C' ? c : c*9/5 + 32)}°`;
+const mins = (ms)=>Math.max(0, Math.ceil(ms/60e3));
+
+// a few weather icons, drawn round (0, 0) at size s; ph animates the rain
 function cloud(x, s, col = INK){ x.fillStyle = col; x.beginPath();
   x.arc(-s*.28, s*.08, s*.24, 0, 7); x.arc(s*.02, -s*.08, s*.32, 0, 7); x.arc(s*.32, s*.1, s*.22, 0, 7);
   x.rect(-s*.28, s*.08, s*.6, s*.24); x.fill(); }
 function sun(x, s){ x.fillStyle = SUN; x.strokeStyle = SUN; x.lineWidth = s*.08;
   x.beginPath(); x.arc(0, 0, s*.24, 0, 7); x.fill();
   for (let i = 0; i < 8; i++){ const a = i*Math.PI/4; x.beginPath(); x.moveTo(Math.cos(a)*s*.34, Math.sin(a)*s*.34); x.lineTo(Math.cos(a)*s*.46, Math.sin(a)*s*.46); x.stroke(); } }
-function drops(x, s, n = 3){ x.strokeStyle = SKY; x.lineWidth = s*.08; x.lineCap = 'round';
-  for (let i = 0; i < n; i++){ const dx = (i - (n - 1)/2)*s*.24; x.beginPath(); x.moveTo(dx + s*.04, s*.4); x.lineTo(dx - s*.04, s*.56); x.stroke(); } x.lineCap = 'butt'; }
-function icon(x, kind, cx, cy, s){
+function drops(x, s, n, ph){ x.strokeStyle = SKY; x.lineWidth = s*.08; x.lineCap = 'round';
+  for (let i = 0; i < n; i++){ const dx = (i - (n - 1)/2)*s*.24, f = (ph*1.6 + i*.37) % 1, y = s*(.36 + f*.3);
+    x.globalAlpha = 1 - f*.8; x.beginPath(); x.moveTo(dx + s*.04, y); x.lineTo(dx - s*.04, y + s*.16); x.stroke(); }
+  x.globalAlpha = 1; x.lineCap = 'butt'; }
+function icon(x, kind, cx, cy, s, ph = 0){
   x.save(); x.translate(cx, cy - s*.08);
   if (kind === 'sun') sun(x, s);
   else if (kind === 'part'){ x.save(); x.translate(-s*.16, -s*.14); sun(x, s*.8); x.restore(); x.translate(s*.06, s*.06); cloud(x, s*.85); }
   else if (kind === 'cloud') cloud(x, s, '#c9d4e2');
-  else { cloud(x, s*.9, '#c9d4e2'); drops(x, s, kind === 'heavy' ? 4 : 3); }
+  else { cloud(x, s*.9, '#c9d4e2'); drops(x, s, kind === 'heavy' ? 4 : 3, ph); }
   x.restore(); }
 
-// text helpers
+// text and UI helpers
 const font = (px, w = '')=>`${w} ${px}px ${FONT}`;
 function text(x, str, px, X, Y, { col = INK, align = 'left', w = '' } = {}){ x.font = font(px, w); x.fillStyle = col; x.textAlign = align; x.textBaseline = 'alphabetic'; x.fillText(str, X, Y); }
-function head(x, str, X, Y){ text(x, str.toUpperCase(), 25, X, Y, { col: DIM }); }
-function tile(x, X, Y, w, h){ x.fillStyle = TILE; x.strokeStyle = EDGE; x.lineWidth = 3;
-  x.beginPath(); x.roundRect(X, Y, w, h, 26); x.fill(); x.stroke(); }
-
-// The forecast follows the visitor's own clock: the hours and days on the canopy start from now.
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function head(x, str, X, Y, glyph){ x.fillStyle = DIM; if (glyph){ x.beginPath(); x.arc(X + 8, Y - 9, 7, 0, 7); x.fill(); X += 24; } text(x, str.toUpperCase(), 24, X, Y, { col: DIM }); }
+function card(x, i, X, Y, w, h){
+  // a frosted card; the one just tapped lights up for a moment, like a pressed button
+  const k = i === app.tap ? Math.max(0, 1 - (performance.now() - app.tapAt)/600) : 0;
+  x.fillStyle = CARD; x.strokeStyle = EDGE; x.lineWidth = 3;
+  x.beginPath(); x.roundRect(X, Y, w, h, 30); x.fill(); x.stroke();
+  if (k){ x.fillStyle = `rgba(109,160,198,${.35*k})`; x.fill(); }
+}
 const two = (n)=>String(n).padStart(2, '0');
+const hm = (d)=>`${two(d.getHours())}:${two(d.getMinutes())}`;
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// eight panels, one per gore, each painted in a box W x H whose top edge faces the canopy's centre
+// eight cards, one per gore, each in a box BW x BH whose top edge faces the canopy's centre
 const BW = 370, BH = 440;
 const PANELS = [
-  // 1. now
-  (x, now)=>{ tile(x, 0, 0, BW, BH);
-    head(x, 'My location', 28, 52); text(x, `Updated ${two(now.getHours())}:${two(now.getMinutes())}`, 24, 28, 84, { col: DIM });
-    text(x, '14°', 168, 22, 262); icon(x, 'rain', 296, 186, 96);
-    text(x, 'Light rain', 40, 28, 320); text(x, 'H:16°  L:9°', 34, 28, 368, { col: DIM });
-    text(x, 'Take this umbrella.', 26, 28, 412, { col: SKY }); },
-  // 2. hourly
-  (x, now)=>{ tile(x, 0, 0, BW, BH);
-    head(x, 'Rain until about', 28, 52); head(x, `${two((now.getHours() + 3) % 24)}:00. Then cloudy.`, 28, 84);
-    x.fillStyle = EDGE; x.fillRect(28, 104, BW - 56, 3);
+  // 1. now, with the live clock
+  (x, d, ph)=>{ card(x, 0, 0, 0, BW, BH);
+    x.fillStyle = LIVE; x.globalAlpha = .55 + .45*Math.sin(ph*Math.PI*2); x.beginPath(); x.arc(36, 43, 8, 0, 7); x.fill(); x.globalAlpha = 1;
+    text(x, 'LIVE', 24, 52, 52, { col: LIVE }); text(x, `${hm(d)}:${two(d.getSeconds())}`, 24, BW - 28, 52, { col: DIM, align: 'right' });
+    text(x, 'My Location', 34, 28, 104);
+    text(x, deg(14), 160, 22, 262); icon(x, 'rain', 300, 190, 96, ph);
+    text(x, d < RAIN_AT ? 'Cloudy, rain soon' : 'Light rain', 38, 28, 318); text(x, `H:${deg(16)}  L:${deg(9)}`, 32, 28, 364, { col: DIM });
+    text(x, `Tap for °${app.unit === 'C' ? 'F' : 'C'}`, 24, 28, 412, { col: SKY }); },
+  // 2. hourly, from this hour on
+  (x, d, ph)=>{ card(x, 1, 0, 0, BW, BH);
+    head(x, 'Hourly forecast', 28, 52, true);
+    text(x, `Rain until about ${two((d.getHours() + 2) % 24)}:00`, 28, 28, 96);
+    x.fillStyle = EDGE; x.fillRect(28, 116, BW - 56, 2);
     const kinds = ['rain', 'rain', 'heavy', 'rain', 'cloud'], pc = ['80%', '90%', '95%', '60%', ''], tc = [14, 14, 13, 12, 12];
+    x.fillStyle = BAR; x.beginPath(); x.roundRect(30, 126, 52, 246, 26); x.fill();
     for (let i = 0; i < 5; i++){ const cx = 56 + i*64;
-      text(x, i ? two((now.getHours() + i) % 24) : 'Now', 28, cx, 160, { align: 'center', w: i ? '' : 'bold' });
-      icon(x, kinds[i], cx, 228, 52); text(x, pc[i], 22, cx, 292, { col: SKY, align: 'center' });
-      text(x, `${tc[i]}°`, 34, cx, 348, { align: 'center' }); }
-    text(x, 'Wind 19 km/h from the SW', 24, 28, 410, { col: DIM }); },
-  // 3. seven days
-  (x, now)=>{ tile(x, 0, 0, BW, BH); head(x, '7-day forecast', 28, 50);
+      text(x, i ? two((d.getHours() + i) % 24) : 'Now', 26, cx, 164, { align: 'center' });
+      icon(x, kinds[i], cx, 228, 52, ph + i*.2); text(x, pc[i], 22, cx, 292, { col: SKY, align: 'center' });
+      text(x, deg(tc[i]), 32, cx, 348, { align: 'center' }); }
+    // how far into this hour we are
+    x.fillStyle = BAR; x.fillRect(28, 400, BW - 56, 6); x.fillStyle = SKY; x.fillRect(28, 400, (BW - 56)*d.getMinutes()/60, 6); },
+  // 3. seven days, from today
+  (x, d)=>{ card(x, 2, 0, 0, BW, BH); head(x, '7-day forecast', 28, 50, true);
     const rows = [['rain', 9, 16], ['rain', 8, 13], ['heavy', 7, 12], ['cloud', 6, 11], ['part', 4, 10], ['sun', 3, 9], ['part', 5, 11]];
     rows.forEach(([k, lo, hi], i)=>{ const y = 104 + i*50;
-      text(x, i ? DAYS[(now.getDay() + i) % 7] : 'Today', 28, 28, y + 10);
+      text(x, i ? DAYS[(d.getDay() + i) % 7] : 'Today', 28, 28, y + 10);
       icon(x, k, 132, y, 34);
-      text(x, `${lo}°`, 26, 186, y + 10, { col: DIM, align: 'right' });
-      x.fillStyle = EDGE; x.fillRect(196, y - 2, 110, 8);
-      const a = 196 + (lo - 2)/15*110, b = 196 + (hi - 2)/15*110; x.fillStyle = hi > 12 ? SUN : SKY; x.fillRect(a, y - 2, b - a, 8);
-      text(x, `${hi}°`, 26, 346, y + 10, { align: 'right' }); }); },
-  // 4. radar
-  (x)=>{ tile(x, 0, 0, BW, BH); head(x, 'Precipitation', 28, 52);
-    x.save(); x.beginPath(); x.arc(BW/2, 226, 132, 0, 7); x.clip();
-    x.fillStyle = '#20324a'; x.fillRect(0, 80, BW, 300);
-    x.strokeStyle = '#2f4562'; x.lineWidth = 6; x.beginPath(); x.moveTo(40, 300); x.bezierCurveTo(120, 240, 200, 330, 340, 180); x.stroke();
-    const blob = (cx, cy, r, c)=>{ x.fillStyle = c; x.beginPath(); for (let i = 0; i < 9; i++){ const a = i/9*Math.PI*2, rr = r*(.7 + .3*Math.sin(i*2.3 + cx)); x.lineTo(cx + Math.cos(a)*rr, cy + Math.sin(a)*rr*.75); } x.fill(); };
-    blob(140, 200, 70, '#4f8fbf'); blob(150, 205, 44, '#7fc29b'); blob(160, 210, 22, SUN); blob(250, 270, 40, '#4f8fbf'); blob(255, 268, 18, '#7fc29b');
+      text(x, deg(lo), 26, 190, y + 10, { col: DIM, align: 'right' });
+      x.fillStyle = BAR; x.beginPath(); x.roundRect(200, y - 2, 106, 8, 4); x.fill();
+      const a = 200 + (lo - 2)/15*106, b = 200 + (hi - 2)/15*106; x.fillStyle = hi > 12 ? SUN : SKY; x.beginPath(); x.roundRect(a, y - 2, b - a, 8, 4); x.fill();
+      if (!i){ x.fillStyle = INK; x.beginPath(); x.arc(200 + 12/15*106, y + 2, 8, 0, 7); x.fill(); }    // today: the temperature now
+      text(x, deg(hi), 26, 350, y + 10, { align: 'right' }); }); },
+  // 4. radar: a sweeping beam over drifting rain
+  (x, d, ph, ms)=>{ card(x, 3, 0, 0, BW, BH); head(x, 'Rain radar', 28, 52, true);
+    const cx = BW/2, cy = 222, R0 = 130, drift = (ms/1000 % 60)/60;
+    x.save(); x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.clip();
+    x.fillStyle = DEEP; x.fillRect(0, 80, BW, 300);
+    x.strokeStyle = '#26395a'; x.lineWidth = 6; x.beginPath(); x.moveTo(40, 300); x.bezierCurveTo(120, 240, 200, 330, 340, 180); x.stroke();
+    const blob = (bx, by, r, c)=>{ x.fillStyle = c; x.beginPath(); for (let i = 0; i < 9; i++){ const a = i/9*Math.PI*2, rr = r*(.7 + .3*Math.sin(i*2.3 + bx*.01)); x.lineTo(bx + Math.cos(a)*rr, by + Math.sin(a)*rr*.75); } x.fill(); };
+    const ox = 60 - drift*60, oy = -30 + drift*30;    // the storm moves in from the north-west
+    blob(140 - ox, 200 - oy, 70, '#4f8fbf'); blob(150 - ox, 205 - oy, 44, '#7fc29b'); blob(160 - ox, 210 - oy, 22, SUN); blob(250 - ox, 270 - oy, 40, '#4f8fbf'); blob(255 - ox, 268 - oy, 18, '#7fc29b');
+    // the sweep: a bright line trailing a fading wedge
+    const a = ms/1000*Math.PI*.8;
+    for (let k = 0; k < 10; k++){ x.fillStyle = `rgba(127,194,155,${.16*(1 - k/10)})`; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, R0, a - (k + 1)*.07, a - k*.07); x.fill(); }
+    x.strokeStyle = LIVE; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a)*R0, cy + Math.sin(a)*R0); x.stroke();
     x.restore();
-    x.strokeStyle = EDGE; x.lineWidth = 3; for (const r of [44, 88, 132]){ x.beginPath(); x.arc(BW/2, 226, r, 0, 7); x.stroke(); }
-    x.fillStyle = INK; x.beginPath(); x.arc(BW/2, 226, 9, 0, 7); x.fill();
-    text(x, 'Rain starting in 12 min', 28, 28, 402); },
-  // 5. next hour
-  (x, now)=>{ tile(x, 0, 0, BW, BH); head(x, 'Next-hour precipitation', 28, 52);
-    text(x, 'Light rain stopping', 34, 28, 104); text(x, 'in 40 min', 34, 28, 144);
-    const bars = [.55, .7, .85, .9, .75, .6, .5, .3, .15, .05, 0, 0];
-    bars.forEach((v, i)=>{ const h = v*150, X = 32 + i*26.5; x.fillStyle = SKY; x.fillRect(X, 352 - h, 18, h); x.fillStyle = EDGE; x.fillRect(X, 352, 18, 3); });
-    ['Now', '20m', '40m', '60m'].forEach((s, i)=>text(x, s, 22, 32 + i*99, 392, { col: DIM, align: i ? 'center' : 'left' }));
-    text(x, `Heaviest at ${two(now.getHours())}:${two((now.getMinutes() + 15) % 60)}`, 22, 28, 424, { col: DIM }); },
+    x.strokeStyle = EDGE; x.lineWidth = 2; for (const r of [44, 88, R0]){ x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); }
+    x.fillStyle = INK; x.beginPath(); x.arc(cx, cy, 9, 0, 7); x.fill();
+    const m = mins(RAIN_AT - d);
+    text(x, m ? `Rain starting in ${m} min` : 'Raining at your location', 28, 28, 404); },
+  // 5. next hour: the bars scroll as the minutes pass
+  (x, d, ph)=>{ card(x, 4, 0, 0, BW, BH); head(x, 'Next-hour precipitation', 28, 52, true);
+    const toRain = mins(RAIN_AT - d), toDry = mins(DRY_AT - d);
+    text(x, toRain ? 'Rain starting' : toDry ? 'Light rain stopping' : 'No rain', 34, 28, 104);
+    text(x, toRain ? `in ${toRain} min` : toDry ? `in ${toDry} min` : 'for the next hour', 34, 28, 144);
+    for (let i = 0; i < 12; i++){
+      const t = (d - RAIN_AT)/60e3 + i*5, v = t < 0 || t > 40 ? 0 : Math.sin(Math.PI*t/40)*(.75 + .25*Math.sin(t*.7)), h = Math.max(4, v*150), X = 32 + i*26.5;
+      x.fillStyle = v ? SKY : BAR; x.beginPath(); x.roundRect(X, 352 - h, 18, h, 4); x.fill(); }
+    x.fillStyle = INK; x.globalAlpha = .5 + .5*Math.sin(ph*Math.PI*2); x.fillRect(30, 200, 3, 156); x.globalAlpha = 1;
+    ['Now', '20m', '40m', '60m'].forEach((s, i)=>text(x, s, 22, 32 + i*99, 392, { col: DIM, align: i ? 'center' : 'left' })); },
   // 6. wind and humidity
-  (x)=>{ tile(x, 0, 0, BW, 208); tile(x, 0, 232, BW, 208);
-    head(x, 'Wind', 28, 50); text(x, '19', 92, 28, 142); text(x, 'km/h', 30, 136, 142, { col: DIM });
-    text(x, 'Gusts 32 km/h', 26, 28, 186, { col: DIM });
+  (x, d, ph, ms)=>{ card(x, 5, 0, 0, BW, 208); card(x, 5, 0, 232, BW, 208);
+    const gust = 19 + Math.round(4*Math.sin(ms/1700) + 2*Math.sin(ms/530));
+    head(x, 'Wind', 28, 50, true); text(x, String(gust), 92, 28, 142); text(x, 'km/h', 30, 136, 142, { col: DIM });
+    text(x, 'Gusts 32 km/h, SW', 26, 28, 186, { col: DIM });
     x.save(); x.translate(296, 116); x.strokeStyle = EDGE; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 48, 0, 7); x.stroke();
-    x.rotate(Math.PI*.75); x.fillStyle = INK; x.beginPath(); x.moveTo(0, -44); x.lineTo(12, 10); x.lineTo(0, 2); x.lineTo(-12, 10); x.fill();
+    x.rotate(Math.PI*.75 + .12*Math.sin(ms/900)); x.fillStyle = INK; x.beginPath(); x.moveTo(0, -44); x.lineTo(12, 10); x.lineTo(0, 2); x.lineTo(-12, 10); x.fill();
     x.restore(); text(x, 'N', 20, 296, 60, { col: DIM, align: 'center' });
-    head(x, 'Humidity', 28, 282); text(x, '86%', 92, 28, 374);
-    text(x, 'The dew point is 11°', 26, 28, 418, { col: DIM }); },
+    head(x, 'Humidity', 28, 282, true); text(x, '86%', 92, 28, 374);
+    text(x, `The dew point is ${deg(11)} now`, 26, 28, 418, { col: DIM }); },
   // 7. feels like and UV
-  (x)=>{ tile(x, 0, 0, BW, 208); tile(x, 0, 232, BW, 208);
-    head(x, 'Feels like', 28, 50); text(x, '12°', 92, 28, 142);
+  (x)=>{ card(x, 6, 0, 0, BW, 208); card(x, 6, 0, 232, BW, 208);
+    head(x, 'Feels like', 28, 50, true); text(x, deg(12), 92, 28, 142);
     text(x, 'Wind makes it feel cooler.', 24, 28, 186, { col: DIM });
-    head(x, 'UV index', 28, 282); text(x, '1', 92, 28, 374); text(x, 'Low', 40, 92, 374);
+    head(x, 'UV index', 28, 282, true); text(x, '1', 92, 28, 374); text(x, 'Low', 40, 92, 374);
     const g = x.createLinearGradient(28, 0, BW - 28, 0); g.addColorStop(0, '#7fc29b'); g.addColorStop(.4, SUN); g.addColorStop(.75, '#e08a4a'); g.addColorStop(1, '#b0507a');
-    x.fillStyle = g; x.fillRect(28, 398, BW - 56, 10); x.fillStyle = INK; x.beginPath(); x.arc(46, 403, 11, 0, 7); x.fill(); },
-  // 8. sunset and pressure
-  (x)=>{ tile(x, 0, 0, BW, 208); tile(x, 0, 232, BW, 208);
-    head(x, 'Sunset', 28, 50); text(x, '15:54', 76, 28, 132);
+    x.fillStyle = g; x.beginPath(); x.roundRect(28, 398, BW - 56, 10, 5); x.fill(); x.fillStyle = INK; x.beginPath(); x.arc(46, 403, 11, 0, 7); x.fill(); },
+  // 8. the sun: where it is on today's arc, and how long until it sets or rises
+  (x, d)=>{ card(x, 7, 0, 0, BW, 208); card(x, 7, 0, 232, BW, 208);
+    const m = d.getHours()*60 + d.getMinutes(), rise = 7*60 + 52, set = 15*60 + 54, up = m >= rise && m < set;
+    const left = up ? set - m : (rise - m + 1440) % 1440;
+    head(x, up ? 'Sunset' : 'Sunrise', 28, 50, true); text(x, up ? '15:54' : '07:52', 76, 28, 132);
+    text(x, `in ${Math.floor(left/60)}h ${two(left % 60)}m`, 24, BW - 28, 60, { col: DIM, align: 'right' });
+    const P = (k)=>{ const u = 1 - k; return [u*u*u*28 + 3*u*u*k*120 + 3*u*k*k*250 + k*k*k*(BW - 28), u*u*u*186 + 3*u*u*k*126 + 3*u*k*k*126 + k*k*k*186]; };
     x.strokeStyle = SKY; x.lineWidth = 4; x.beginPath(); x.moveTo(28, 186); x.bezierCurveTo(120, 126, 250, 126, BW - 28, 186); x.stroke();
-    x.fillStyle = EDGE; x.fillRect(28, 172, BW - 56, 3); x.fillStyle = SUN; x.beginPath(); x.arc(290, 159, 13, 0, 7); x.fill();
-    text(x, 'Sunrise 07:52', 22, BW - 28, 60, { col: DIM, align: 'right' });
-    head(x, 'Pressure', 28, 282); text(x, '1008', 80, 28, 368); text(x, 'hPa', 30, 210, 368, { col: DIM });
+    x.fillStyle = EDGE; x.fillRect(28, 172, BW - 56, 2);
+    const k = up ? (m - rise)/(set - rise) : 0, [sx, sy] = P(k); x.fillStyle = up ? SUN : DIM; x.beginPath(); x.arc(sx, up ? sy : 186, 13, 0, 7); x.fill();
+    head(x, 'Pressure', 28, 282, true); text(x, '1008', 80, 28, 368); text(x, 'hPa', 30, 210, 368, { col: DIM });
     text(x, 'Falling. More rain tonight.', 24, 28, 414, { col: DIM }); },
 ];
 
 function paintPrint(){
-  const x = PBig.getContext('2d'), now = new Date();
-  x.fillStyle = NAVY; x.fillRect(0, 0, S, S);
+  const x = PBig.getContext('2d'), d = new Date(), ms = performance.now(), ph = (ms/1000) % 1;
+  // the screen's ground: a night-sky gradient from the centre out
+  const g = x.createRadialGradient(S/2, S/2, 0, S/2, S/2, S*.5); g.addColorStop(0, '#24375a'); g.addColorStop(.55, NAVY); g.addColorStop(1, DEEP);
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
   for (let i = 0; i < GORES; i++){
     // gore i lies between ribs at angles i*WEDGE and (i+1)*WEDGE in the canopy's x/z plane; its centre line
     // points along `a`. The canvas y axis runs against z (the texture is flipped), so rotate to match.
     const a = (i + .5)*WEDGE;
     x.save(); x.translate(S/2, S/2); x.rotate(-a - Math.PI/2);
-    // local frame: +y runs from the canopy's centre out to the rim; the box sits in the wide outer part
-    const y0 = TIP*.46;
-    x.translate(-BW/2, y0);
-    PANELS[i](x, now);
+    // local frame: +y runs from the canopy's centre out to the rim; the card sits in the wide outer part
+    x.translate(-BW/2, TIP*.46);
+    PANELS[i](x, d, ph, ms);
     x.restore();
   }
-  // a small brand mark round the top notch, where the gores meet
-  x.fillStyle = INK; x.font = font(30); x.textAlign = 'center'; x.textBaseline = 'middle';
-  for (let i = 0; i < GORES; i++){ const a = (i + .5)*WEDGE; x.save(); x.translate(S/2, S/2); x.rotate(-a - Math.PI/2); x.translate(0, TIP*.3); x.fillStyle = DIM; x.fillText('READ THE ROOM', 0, 0); x.restore(); }
+  // round the top notch: the app's status bar, time and battery, then page dots, one per card
+  for (let i = 0; i < GORES; i++){ const a = (i + .5)*WEDGE; x.save(); x.translate(S/2, S/2); x.rotate(-a - Math.PI/2); x.translate(0, TIP*.3);
+    if (i === 0){ text(x, hm(d), 30, -70, 10, { align: 'center', w: 'bold' });
+      x.strokeStyle = INK; x.lineWidth = 3; x.strokeRect(36, -8, 54, 24); x.fillStyle = INK; x.fillRect(40, -4, 38, 16); x.fillRect(91, 0, 5, 8); }
+    else { x.fillStyle = i === 1 ? INK : 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(0, 0, 8, 0, 7); x.fill(); }
+    x.restore(); }
   const s = PSmall.getContext('2d'); s.imageSmoothingQuality = 'high'; s.drawImage(PBig, 0, 0, PSmall.width, PSmall.height);
   printMap.needsUpdate = true;
 }
@@ -147,12 +187,20 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .then(f=>{ document.fonts.add(f); paintPrint(); }).catch(()=>{})
   .finally(()=>document.getElementById('umbrella-load')?.remove());
 
+// a tap on the screen, at a point of the print: find the gore's card, press it and switch the units
+function tapPrint(uv){
+  const dx = uv.x - .5, dz = uv.y - .5, r = Math.hypot(dx, dz)*S;
+  if (r < TIP*.4) return;
+  app.tap = Math.floor(((Math.atan2(dz, dx) + 2*Math.PI) % (2*Math.PI))/WEDGE) % GORES; app.tapAt = performance.now();
+  app.unit = app.unit === 'C' ? 'F' : 'C'; paintPrint();
+}
 // ---------- materials ----------
 // matte and unlit: the light and shade are painted on in pixels (see lowpoly.js); the canopy's
 // pixels follow the forecast print's grid
 // (outside, a coarser grid of a third of the print's resolution, so the shading pixels read from a distance)
 const CANVAS = pixelMat(T, { color: 0xeeeeec, tex: [PSmall.width/3, PSmall.height/3], lo: .4, hi: .96, mid: 30, grad: .025, side: T.FrontSide, name: 'CanopyTop' });
-const PRINT = pixelMat(T, { map: printMap, tex: [PSmall.width, PSmall.height], lo: .7, side: T.BackSide, name: 'CanopyPrint' });
+// the forecast app is a screen: it gives its own light, so it is unlit and never shaded, in either look
+const PRINT = new T.MeshBasicMaterial({ map: printMap, side: T.BackSide, name: 'CanopyScreen' });
 const METAL = matte(T, 0xb9bcc0, { cell: .12, mid: 22, grad: .012 }, { name: 'Shaft' });
 const RIB = matte(T, 0x4a4d52, .12, { name: 'Rib' });
 const PLASTIC = matte(T, 0xf2f2f0, { cell: .12, lo: .4, hi: .96 }, { name: 'WhitePlastic' });
@@ -183,7 +231,7 @@ const runner = mesh(new T.CylinderGeometry(.48, .48, 2.2, 6), METAL, 'Runner'); 
 const spring = mesh(new T.BoxGeometry(.16, .9, .4), METAL, 'Catch'); model.add(spring);
 
 // ---------- the canopy: eight gores between the ribs, morphed by the open amount t ----------
-const NU = 5, NV = 2;                                   // facets along a rib and across a gore
+const NU = 40, NV = 12;   // a smooth canopy                                   // facets along a rib and across a gore
 const STRETCH_AT = 8.6;                                 // where the stretcher meets the rib
 const rad = Math.PI/180;
 // angle of the rib from the downward shaft axis at fraction k along it: near flat at the notch, curving down to the tip
@@ -289,11 +337,13 @@ let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sb = document.getElementById('umbrella-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 // ---------- open / close: eased toward the target ----------
-let openGoal = 1, openT = 1;
+let openGoal = 1, openT = 1, lastPaint = 0;
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1, (now - tween.s)/700), e = ease(k);
     cam.position.lerpVectors(tween.p0, tween.p, e); ctr.target.lerpVectors(tween.t0, tween.t, e); if (k === 1) tween = null; }
+  // the app runs while the canopy is open: repaint the screen a few times a second
+  if (openT > .3 && now - lastPaint > 120){ lastPaint = now; paintPrint(); }
   if (openT !== openGoal){ openT = openGoal > openT ? Math.min(openGoal, openT + 1/50) : Math.max(openGoal, openT - 1/50); build(ease(openT)); }
   ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
 }
@@ -317,7 +367,10 @@ renderer.domElement.addEventListener('pointerup', e=>{
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
   const r = renderer.domElement.getBoundingClientRect(); ptr.set(((e.clientX - r.left)/r.width)*2 - 1, -((e.clientY - r.top)/r.height)*2 + 1);
   ray.setFromCamera(ptr, cam);
-  if (ray.intersectObjects([top, under, runner], false).length) setOpen(!openGoal);
+  // a tap on the screen underneath works the app; a click on the white top or the runner opens or closes it
+  const hit = ray.intersectObjects([top, under, runner], false)[0];
+  if (!hit) return;
+  if (hit.object === under && openT > .9) tapPrint(hit.uv); else setOpen(!openGoal);
 });
 
 // hooks for offline export
