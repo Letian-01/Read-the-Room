@@ -6,6 +6,7 @@
    LOOK (design.png): ink hairlines on paper, a heavier outer frame, thin uppercase titles,
    title-block cells with a tiny bold label top-left and a large thin value set right */
 
+@font-face{font-family:'Myriad Pro';src:url(/fonts/MyriadPro-Regular.otf) format('opentype');font-display:swap}
 @font-face{font-family:'TWK Burns';src:url(/fonts/TWKBurns-VariableUpright.ttf) format('truetype');font-weight:10 210;font-style:normal;font-display:swap}
 
 :root{
@@ -236,7 +237,9 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .card[href="#doormat"],#p-doormat .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#terms"],#p-terms .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#mailbox"],#p-mailbox .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
+.card[href="#rotary"],#p-rotary .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#umbrella"],#p-umbrella .view{--tag:var(--c-grey);--tag-fg:var(--c-paper);--tag-rule:var(--c-ink)}
+.card[href="#cookiejar"],#p-cookiejar .view{--tag:var(--c-paper);--tag-fg:var(--c-ink);--tag-rule:var(--c-blue)}
 #p-switch .view.dark{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card,.view{--tag-line:color-mix(in srgb,var(--tag-rule) 32%,transparent)}
 
@@ -332,8 +335,13 @@ html.cart-on body{overflow:hidden}
 .cats [data-room=OBJ]{--sw:var(--c-grey)}
 .shop-grid li[hidden]{display:none}
 .shop-grid[hidden]{display:none}
-.floorplan{box-sizing:border-box;height:calc(100vh - var(--nav) - var(--bar-h,45px));padding:28px 0}
-.floorplan svg{display:block;width:100%;height:100%}
+.floorplan{box-sizing:border-box;height:calc(100vh - var(--nav) - var(--bar-h,45px));padding:28px 0;overflow:clip;overflow-clip-margin:28px}
+.fp-stage{position:relative;height:100%;transform-origin:0 0;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.fp-plan,.fp-room{position:absolute;inset:0;transition:opacity .35s}
+.fp-room{opacity:0;pointer-events:none}
+.fp-room[data-on]{opacity:1}
+.fp-stage[data-zoom] .fp-plan{opacity:0}
+.floorplan svg{display:block;width:100%;height:100%;overflow:visible}
 .floorplan text{font-weight:50}
 
 /* ---------- checkout: shipping form left, cart summary right (drawn like a tag), and the note ---------- */

@@ -6,9 +6,10 @@ import { createPortal } from "react-dom";
 import { DRAWER_ID } from "./SiteHeader";
 import { CartButton } from "./Cart";
 import { OFFSTAGE_ZOOM } from "./useThree";
+import Floorplan from "./Floorplan";
 
 // crop tighter on the smaller objects so each fills its card
-export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86 };
+export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86, rotary: 0.68 };
 
 export type ShopItem = { id: string; no: string; label: string; kind: string; line: string };
 
@@ -21,7 +22,7 @@ const ROOMS = [
   { code: "OBJ", label: "Object" },
 ] as const;
 const room = (p: ShopItem) => p.no.split("-")[1];
-// the FLOORPLAN tab swaps the shop grid for the floorplan (the FLOORPLAN artboard), drawn inline so its text takes the site's TWK Burns
+// the FLOORPLAN tab swaps the shop grid for the floorplan (Floorplan.tsx)
 const FLOOR = "FLOORPLAN";
 
 // how far ahead of the shop the category bar drops out of the header, so it is down before the shop arrives
@@ -33,31 +34,14 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
   const root = useRef<HTMLDivElement>(null);
   const [cat, setCat] = useState<string | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [plan, setPlan] = useState("");
-
+  // bring the floorplan up under the header so the whole plan fills the screen below the bar
   useEffect(() => {
-    if (cat !== FLOOR || plan) return;
-    fetch("/floorplan/floorplan.svg")
-      .then((r) => r.text())
-      .then((t) => setPlan(t.slice(t.indexOf("<svg"))));
-  }, [cat, plan]);
-
-  // the artboard has empty space around the plan: crop the viewBox to the drawing so it sits centred in its box,
-  // and bring the box up under the header so the whole plan fills the screen below the bar
-  useEffect(() => {
-    if (cat !== FLOOR || !plan) return;
-    const svg = root.current?.querySelector<SVGSVGElement>(".floorplan svg");
-    if (svg && !svg.dataset.cropped) {
-      const b = svg.getBBox();
-      const m = Math.max(b.width, b.height) * 0.02;
-      svg.setAttribute("viewBox", `${b.x - m} ${b.y - m} ${b.width + 2 * m} ${b.height + 2 * m}`);
-      svg.dataset.cropped = "";
-    }
+    if (cat !== FLOOR) return;
     const shop = root.current;
     if (!shop) return;
     const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav")) || 0;
     window.scrollTo({ top: shop.getBoundingClientRect().top + window.scrollY - nav, behavior: "smooth" });
-  }, [cat, plan]);
+  }, [cat]);
 
   // while the shop is the page, its bar sits in the header's drawer
   useEffect(() => {
@@ -153,7 +137,7 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
           </div>,
           slot,
         )}
-      {cat === FLOOR && <div className="floorplan" role="img" aria-label="Floorplan" dangerouslySetInnerHTML={{ __html: plan }} />}
+      {cat === FLOOR && <Floorplan />}
       <ul className="shop-grid" hidden={cat === FLOOR}>
         {items.map((p, i) => (
           <li key={p.id} hidden={cat !== null && room(p) !== cat}>
