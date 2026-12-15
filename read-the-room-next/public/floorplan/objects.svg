@@ -517,7 +517,7 @@
     <line class="cls-10" x1="112.14" y1="678.08" x2="428.13" y2="678.11"/>
     <text class="cls-29" transform="translate(122.68 690.23)"><tspan class="cls-51" x="0" y="0">R</tspan><tspan x="5.93" y="0">TR</tspan><tspan class="cls-49" x="17.16" y="0">-</tspan><tspan x="20.64" y="0">OBJ-02</tspan></text>
     <text class="cls-32" transform="translate(79.54 683.49)"><tspan x="0" y="0">O02</tspan></text>
-    <text class="cls-32" transform="translate(122 674.75)"><tspan x="0" y="0">TELL ME</tspan></text>
+    <text class="cls-32" transform="translate(122 674.75)"><tspan x="0" y="0">TELL ME!</tspan></text>
     <text class="cls-31" transform="translate(81.3 768.23)"><tspan x="0" y="0">O03</tspan></text>
     <text class="cls-30" transform="translate(123.32 745.22)"><tspan x="0" y="0">FORE</tspan><tspan class="cls-50" x="38.81" y="0">C</tspan><tspan x="49.08" y="0">AST</tspan><tspan x="0" y="14">UMBRELLA</tspan></text>
   </g>

@@ -15,7 +15,7 @@ function Pillow() {
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="06" kind="Pillowcase" />
         <h1>Sleep on it</h1>
-        <p>Pillowcase with all of pros and cons from the day. Sleep on it!</p>
+        <p>Pillowcase with all of your most valuable thoughts. Sleep on it!</p>
         <Spec rows={[["Matl", "SILK"], ["Room", "BEDROOM"], ["Dim", "20\u2033 x 30\u2033"], ["No.", "RTR-BED-01"]]} />
       </header>
 

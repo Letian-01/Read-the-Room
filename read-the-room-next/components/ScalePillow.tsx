@@ -15,7 +15,7 @@ function ScalePillow() {
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="07" kind="Pillowcase" />
         <h1>Pros &amp; Cons</h1>
-        <p>Pillowcase that weighs the pros of the day against the cons. Sleep on it!</p>
+        <p>Pillowcase with all of pros and cons from the day.</p>
         <Spec rows={[["Matl", "SILK"], ["Room", "BEDROOM"], ["Dim", "20\u2033 x 30\u2033"], ["No.", "RTR-BED-01 B"]]} />
       </header>
 

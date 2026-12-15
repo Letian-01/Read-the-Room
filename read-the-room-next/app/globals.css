@@ -239,6 +239,8 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .card[href="#mailbox"],#p-mailbox .view{--tag:var(--c-sky);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#rotary"],#p-rotary .view{--tag:var(--c-blue);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
 .card[href="#umbrella"],#p-umbrella .view{--tag:var(--c-grey);--tag-fg:var(--c-paper);--tag-rule:var(--c-ink)}
+.card[href="#gum"],#p-gum .view{--tag:var(--c-grey);--tag-fg:var(--c-paper);--tag-rule:var(--c-ink)}
+.card[href="#pods"],#p-pods .view{--tag:var(--c-grey);--tag-fg:var(--c-paper);--tag-rule:var(--c-ink)}
 .card[href="#cookiejar"],#p-cookiejar .view{--tag:var(--c-paper);--tag-fg:var(--c-ink);--tag-rule:var(--c-blue)}
 .card[href="#mug"],#p-mug .view{--tag:var(--c-paper);--tag-fg:var(--c-ink);--tag-rule:var(--c-blue)}
 #p-switch .view.dark{--tag:var(--c-ink);--tag-fg:var(--c-paper);--tag-rule:var(--c-paper)}
@@ -337,11 +339,21 @@ html.cart-on body{overflow:hidden}
 .shop-grid li[hidden]{display:none}
 .shop-grid[hidden]{display:none}
 html[data-floor] .welcome{display:none}
-.floorplan{position:relative;box-sizing:border-box;height:calc(100vh - var(--nav) - var(--bar-h,45px));padding:28px 0;overflow:clip;overflow-clip-margin:28px}
+/* the floorplan fills the screen and is the whole page: no footer under it */
+html[data-floor] .ft{display:none}
+html[data-floor] .shop{padding-bottom:0}
+/* zoomed in, the plan runs out to the edges of the screen: clipped 28px past its box at the top and bottom, but not
+   at the sides of the shop's column (the page itself clips it at the screen's edges, without a sideways scrollbar) */
+.floorplan{position:relative;box-sizing:border-box;height:calc(100vh - var(--nav) - var(--bar-h,45px));padding:28px 0;clip-path:inset(-28px -100vw)}
+html[data-floor] #p-shop{overflow-x:clip}
 .fp-stage{position:relative;height:100%;transform-origin:0 0;transition:transform .8s cubic-bezier(.45,0,.2,1)}
 .fp-plan,.fp-room{position:absolute;inset:0}
 .fp-room{visibility:hidden;pointer-events:none}
 .fp-room[data-on]{visibility:visible}
+/* the plan's room names, over whichever room is open (Floorplan.tsx): only the text shows */
+.fp-labels{position:absolute;inset:0;pointer-events:none}
+.fp-labels svg *{visibility:hidden}
+.fp-labels svg text,.fp-labels svg text *{visibility:visible}
 /* callouts, one after another: each leader line draws out from its object, then its label, code and number slide out along it in turn */
 .fp-note[data-side=l]{--from:36px}
 .fp-note[data-side=r]{--from:-36px}
@@ -351,6 +363,14 @@ html[data-floor] .welcome{display:none}
 @keyframes fp-draw{from{stroke-dashoffset:calc(var(--len) * -1)}to{stroke-dashoffset:0}}
 .floorplan svg{display:block;width:100%;height:100%;overflow:visible}
 .floorplan text{font-weight:50}
+/* an open room: its callouts with a product page are links; hovered, a callout takes on its room's colours
+   (--fp-fill / --fp-ink are set per room in Floorplan.tsx) */
+.fp-room[data-on] .fp-link{pointer-events:auto;cursor:pointer;outline:none}
+.fp-link text,.fp-link circle,.fp-link line{transition:fill .2s,stroke .2s}
+.fp-room[data-on] .fp-link:is(:hover,:focus-visible) text{fill:var(--fp-fill)}
+.fp-room[data-on] .fp-link:is(:hover,:focus-visible) circle{fill:var(--fp-fill);stroke:var(--fp-fill)}
+.fp-room[data-on] .fp-link:is(:hover,:focus-visible) line{stroke:var(--fp-fill)}
+.fp-room[data-on] .fp-link:is(:hover,:focus-visible) text.fp-num{fill:var(--fp-ink)}
 
 /* ---------- checkout: shipping form left, cart summary right (drawn like a tag), and the note ---------- */
 .cart-actions a{display:flex;align-items:center;justify-content:center;min-height:50px;margin:0 -1px -1px 0;border:1px solid var(--blue);background:var(--blue);color:var(--on-blue);font:55 14px var(--sans);text-transform:uppercase;letter-spacing:.04em;text-decoration:none}

@@ -165,6 +165,8 @@ const BY_NAME = {
   JarGlass: 'glass', CookieBanner: 'vinyl', Cookie: 'clay', ChocolateChip: 'clay',
   PhoneBody: 'plastic', PhoneTrim: 'plastic', PhoneCord: 'plastic', PhoneFeet: 'rubber', Chrome: 'metal', LetterPlate: 'satin',
   MugGlaze: 'ceramic', MugPrint: 'ceramic',
+  PodWhite: 'ceramic', PodCable: 'satin', PodGrille: 'darkmetal', PodWell: 'plastic',
+  GumCase: 'clearplastic', GumFoil: 'metal', GumFoilInk: 'darkmetal', GumPaper: 'paper', Gum: 'clay', GumPrint: 'clay', GumLabel: 'paper', GumInsert: 'board',
 };
 // a part printed from a texture sheet: the kind of the sheet cells its uvs fall in
 function sheetKind(mesh, mat){
@@ -195,6 +197,8 @@ const STAGES = [
   [(s)=>s.getObjectByName('CookieJar'), { unit: 1, ground: 0 }],
   [(s)=>s.getObjectByName('FingerWheel'), { unit: 1, ground: 0 }],
   [(s)=>s.getObjectByName('PleaseHoldMug'), { unit: 1, ground: 0 }],
+  [(s)=>s.getObjectByName('DecorPods'), { unit: 1, ground: 0 }],
+  [(s)=>s.getObjectByName('TellMeGum'), { unit: 1, ground: 0 }],
 ];
 
 export function studioT(THREE){

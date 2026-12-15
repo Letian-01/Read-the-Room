@@ -13,6 +13,8 @@ import Umbrella from "./Umbrella";
 import CookieJar from "./CookieJar";
 import Rotary from "./Rotary";
 import Mug from "./Mug";
+import Pods from "./Pods";
+import Gum from "./Gum";
 import Shop from "./Shop";
 import Welcome from "./Welcome";
 import SiteHeader from "./SiteHeader";
@@ -32,7 +34,9 @@ const TABS = [
   { id: "umbrella", no: "RTR-OBJ-03", label: "Forecast Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
   { id: "cookiejar", no: "RTR-KIT-01", label: "Accept Cookie Jar", kind: "Cookie jar", line: "Glass jar of cookies with a consent banner on the lid" },
   { id: "rotary", no: "RTR-LIV-03", label: "Rotary Saying", kind: "Rotary phone", line: "White rotary phone with a lettered dial" },
-  { id: "mug", no: "RTR-KIT-02", label: "Please Hold Mug", kind: "Coffee mug", line: "Ceramic mug with no flat bottom, so it has to be held" },
+  { id: "mug", no: "RTR-KIT-02", label: "Please Hold", kind: "Coffee mug", line: "Ceramic mug with no flat bottom, so it has to be held" },
+  { id: "pods", no: "RTR-OBJ-01", label: "Decor Pods", kind: "Earphones", line: "Earphone case with wired earphones coiled inside, for wearing only" },
+  { id: "gum", no: "RTR-OBJ-02", label: "Tell Me!", kind: "Advent calendar", line: "Pack of gum, one stick a day, a kind word printed on each" },
 ] as const;
 // "shop" is the home page: the welcome screen, then the shop below it; the product tabs open from its cards
 type Tab = "shop" | "checkout" | (typeof TABS)[number]["id"];
@@ -126,6 +130,14 @@ export default function Products() {
       <div className={stage(tab, "mug")} id="p-mug" hidden={!shown(tab, "mug")}>
         <Mug />
         <AddToCart id="mug" />
+      </div>
+      <div className={stage(tab, "pods")} id="p-pods" hidden={!shown(tab, "pods")}>
+        <Pods />
+        <AddToCart id="pods" />
+      </div>
+      <div className={stage(tab, "gum")} id="p-gum" hidden={!shown(tab, "gum")}>
+        <Gum />
+        <AddToCart id="gum" />
       </div>
       <Footer items={TABS} />
       <CartPanel items={TABS} />

@@ -9,7 +9,7 @@ import { OFFSTAGE_ZOOM } from "./useThree";
 import Floorplan from "./Floorplan";
 
 // crop tighter on the smaller objects so each fills its card
-export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86, rotary: 0.68, mug: 0.8 };
+export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86, rotary: 0.68, mug: 0.8, pods: 0.6, gum: 0.72 };
 
 export type ShopItem = { id: string; no: string; label: string; kind: string; line: string };
 
@@ -146,7 +146,7 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
           </div>,
           slot,
         )}
-      {cat === FLOOR && <Floorplan />}
+      {cat === FLOOR && <Floorplan items={items} />}
       <ul className="shop-grid" hidden={cat === FLOOR}>
         {items.map((p, i) => (
           <li key={p.id} hidden={cat !== null && room(p) !== cat}>
