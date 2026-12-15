@@ -92,8 +92,8 @@
    to its own place, then holds it until the next door. Nothing moves until the footer is in view;
    reduced motion turns all of it off and shows it still. */
 /* each letter sits in a clip of its own box (set by FooterLogo), so it slides out of sight to the left and back in */
-.ft-logo .ft-mark > g:nth-child(2) > g > path{transform-box:fill-box;animation:ft-wipe 16s ease-in-out calc(2.4s + var(--i) * 110ms) infinite paused}
-.ft[data-in] .ft-logo .ft-mark > g > g{animation-play-state:running}
+.ft-logo .ft-mark > g:nth-child(2) > g > path{transform-box:fill-box;animation:ft-wipe 16s ease-in-out calc(-2.4s + var(--i) * 110ms) infinite paused}
+.ft[data-in] .ft-logo .ft-mark > g:nth-child(2) > g > path{animation-play-state:running}
 .ft-logo .ft-mark > g:nth-child(2) > g:nth-child(1){--i:0}
 .ft-logo .ft-mark > g:nth-child(2) > g:nth-child(2){--i:1}
 .ft-logo .ft-mark > g:nth-child(2) > g:nth-child(3){--i:2}
@@ -117,10 +117,10 @@
      along the top of the doorway; a stroke in the doorway's own colour closes it, in the blue and the grey logo alike */
   stroke:color-mix(in srgb,var(--logo-dark) 45%,#111);stroke-width:3;stroke-linejoin:round}
 /* the door's own svg turns on the hinge (its left edge, the stem's inner edge); its colours come from .ft-logo below */
-.ft-door{transform-origin:0 50%;animation:ft-door 16s ease-in-out 2.4s infinite paused}
+.ft-door{transform-origin:0 50%;animation:ft-door 16s ease-in-out -2.4s infinite paused}
 /* one colour clock for the R, its doorway and the door: --tone runs on the logo box they all sit in, so the door can
    never show the other colourway from its frame (blue R, #5d9fc7 door; grey R, #898989 door; the grid #f4f4f4 in both) */
-.ft-logo{animation:ft-tone 16s ease-in-out 2.4s infinite paused;
+.ft-logo{animation:ft-tone 16s ease-in-out -2.4s infinite paused;
   --logo-dark:color-mix(in srgb,var(--alt-dark) calc(var(--tone) * 100%),#276aa5);
   --logo-light:color-mix(in srgb,var(--alt-light) calc(var(--tone) * 100%),#5d9fc7)}
 .ft[data-in] .ft-door,.ft[data-in] .ft-logo{animation-play-state:running}
@@ -128,7 +128,8 @@
    the left and back in with the new colour, one by one 110ms apart, .8s each; the R and door change colour over the same
    1.9s, finishing as the last letter is back in place; then the door shuts (1.44s), leaving logo and wordmark in one
    colourway until the next cycle. 1% = .16s. Door opens 17.5-25%, letters 25-36.875%, door shuts 36.875-45.875%;
-   again from 67.5%. */
+   again from 67.5%. The clock starts 2.4s into the cycle (negative delay), so the first door opens .4s after the footer
+   comes into view. */
 @keyframes ft-door{
   0%,17.5%,45.875%,67.5%,95.875%,100%{transform:none}
   25%,36.875%,75%,86.875%{transform:rotateY(-72deg)}}

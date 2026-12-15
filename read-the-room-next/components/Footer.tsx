@@ -4,7 +4,7 @@
 // (each slides out to the left and slides back into its place in the new colour) and hold them, and the products run past underneath on their tag colours.
 // With reduced motion everything simply shows, still.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import "./footer.css";
 
 type Item = { id: string; no: string; label: string; kind: string };
@@ -132,6 +132,17 @@ export default function Footer({ items }: { items: readonly Item[] }) {
   }, []);
 
   const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  // "Shop all objects" goes to the shop. From a product page the #shop hash switches the tab and Products lands on the
+  // shop; on the home page the tab doesn't change (and a repeat click fires no hashchange), so scroll there directly.
+  const toShop = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (document.getElementById("p-shop")?.hidden !== false) return;
+    const shop = document.querySelector<HTMLElement>("#p-shop .shop");
+    if (!shop) return;
+    e.preventDefault();
+    if (window.location.hash !== "#shop") history.pushState(null, "", "#shop");
+    const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav")) || 0;
+    window.scrollTo({ top: shop.getBoundingClientRect().top + window.scrollY - nav, behavior: "smooth" });
+  };
 
   return (
     <footer className="ft" ref={root}>
@@ -162,7 +173,9 @@ export default function Footer({ items }: { items: readonly Item[] }) {
 
         <div className="ft-base">
           <span>© {new Date().getFullYear()} Read the Room</span>
-          <a href="#shop">Shop all objects</a>
+          <a href="#shop" onClick={toShop}>
+            Shop all objects
+          </a>
           <button type="button" onClick={toTop}>
             Back to top
           </button>
