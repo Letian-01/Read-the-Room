@@ -332,8 +332,8 @@ html.cart-on body{overflow:hidden}
 .cats [data-room=OBJ]{--sw:var(--c-grey)}
 .shop-grid li[hidden]{display:none}
 .shop-grid[hidden]{display:none}
-.floorplan{margin:28px 0 0}
-.floorplan svg{display:block;width:100%;height:auto}
+.floorplan{box-sizing:border-box;height:calc(100vh - var(--nav) - var(--bar-h,45px));padding:28px 0}
+.floorplan svg{display:block;width:100%;height:100%}
 .floorplan text{font-weight:50}
 
 /* ---------- checkout: shipping form left, cart summary right (drawn like a tag), and the note ---------- */

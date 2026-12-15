@@ -42,6 +42,23 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
       .then((t) => setPlan(t.slice(t.indexOf("<svg"))));
   }, [cat, plan]);
 
+  // the artboard has empty space around the plan: crop the viewBox to the drawing so it sits centred in its box,
+  // and bring the box up under the header so the whole plan fills the screen below the bar
+  useEffect(() => {
+    if (cat !== FLOOR || !plan) return;
+    const svg = root.current?.querySelector<SVGSVGElement>(".floorplan svg");
+    if (svg && !svg.dataset.cropped) {
+      const b = svg.getBBox();
+      const m = Math.max(b.width, b.height) * 0.02;
+      svg.setAttribute("viewBox", `${b.x - m} ${b.y - m} ${b.width + 2 * m} ${b.height + 2 * m}`);
+      svg.dataset.cropped = "";
+    }
+    const shop = root.current;
+    if (!shop) return;
+    const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav")) || 0;
+    window.scrollTo({ top: shop.getBoundingClientRect().top + window.scrollY - nav, behavior: "smooth" });
+  }, [cat, plan]);
+
   // while the shop is the page, its bar sits in the header's drawer
   useEffect(() => {
     setSlot(active ? document.getElementById(DRAWER_ID) : null);
