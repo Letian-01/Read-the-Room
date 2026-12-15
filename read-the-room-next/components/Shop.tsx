@@ -34,14 +34,23 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
   const root = useRef<HTMLDivElement>(null);
   const [cat, setCat] = useState<string | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // bring the floorplan up under the header so the whole plan fills the screen below the bar
+  // On the floorplan the welcome screen is taken out (html[data-floor]), so the page starts at the shop and can't
+  // scroll back up to it; the bar is down and the plan fills the screen below it. Leaving the floorplan puts the
+  // welcome back and keeps the shop where it was, under the header.
   useEffect(() => {
-    if (cat !== FLOOR) return;
-    const shop = root.current;
-    if (!shop) return;
-    const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav")) || 0;
-    window.scrollTo({ top: shop.getBoundingClientRect().top + window.scrollY - nav, behavior: "smooth" });
-  }, [cat]);
+    if (cat !== FLOOR || !active) return;
+    const html = document.documentElement;
+    const nav = () => parseFloat(getComputedStyle(html).getPropertyValue("--nav")) || 0;
+    html.setAttribute("data-floor", "");
+    window.scrollTo(0, 0);
+    window.dispatchEvent(new Event("scroll"));
+    return () => {
+      html.removeAttribute("data-floor");
+      const shop = root.current;
+      if (shop?.offsetParent) window.scrollTo(0, shop.getBoundingClientRect().top + window.scrollY - nav());
+      window.dispatchEvent(new Event("scroll"));
+    };
+  }, [cat, active]);
 
   // while the shop is the page, its bar sits in the header's drawer
   useEffect(() => {
