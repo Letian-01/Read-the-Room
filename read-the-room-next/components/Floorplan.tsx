@@ -1,14 +1,18 @@
 // The floorplan page (the FLOORPLAN tab in the category bar).
 // The plan is the FLOORPLAN artboard; each room has its own artboard (FLOORPLAN_ENTRY, _KITCHEN, ...) with the room
-// outlined and its objects called out. Hovering a room zooms in on it and fades its artboard in over the plan.
+// outlined and its objects called out. Hovering a room zooms in to bring it to the centre, swaps in its artboard
+// (the same plan, so nothing visibly changes but the outline) and slides its callouts out from the objects.
 // The artboards are drawn inline so their text takes the site's fonts.
 
 import { useEffect, useRef, useState } from "react";
 
-// the part of the artboard the page shows, in its units: the plan, centred, with room either side for the rooms' callouts
-const VB = { x: 22, y: 113.2, w: 1094, h: 703.9 };
+// the plan's drawing in the artboard's units, cropped to the drawing so it sits centred in its box
+const VB = { x: 152.35, y: 113.2, w: 794.77, h: 703.9 };
 // the most a hovered room zooms in
-const ZOOM = 1.5;
+const ZOOM = 2.4;
+// the plan's left and right edges in the plan artboard; anything outside is a callout
+const PLAN_X0 = 190;
+const PLAN_X1 = 930;
 
 type Box = [number, number, number, number];
 type Room = { id: string; label: string; dx: number; dy: number; zones: Box[]; notes: Box };
@@ -45,7 +49,58 @@ const frame = (r: Room): Box => {
   return [Math.min(...all.map((b) => b[0])) - m, Math.min(...all.map((b) => b[1])) - m, Math.max(...all.map((b) => b[2])) + m, Math.max(...all.map((b) => b[3])) + m];
 };
 
+const inside = (r: Room, p: { x: number; y: number }) => r.zones.some(([x0, y0, x1, y1]) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1);
+
+// Gather a room artboard's callouts so they can animate: the numbered circles and labels go into a group that
+// slides out from the plan, and each leader line is drawn from its object out to its label.
+function rig(svg: SVGSVGElement, r: Room) {
+  if (svg.dataset.rigged) return;
+  const m = svg.getScreenCTM();
+  if (!m) return;
+  svg.dataset.rigged = "";
+  const inv = m.inverse();
+  const x0 = PLAN_X0 + r.dx;
+  const x1 = PLAN_X1 + r.dx;
+  const groups: Record<string, SVGGElement> = {};
+  const group = (side: "l" | "r") => {
+    if (!groups[side]) {
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("class", "fp-notes");
+      g.dataset.side = side;
+      svg.appendChild(g);
+      groups[side] = g;
+    }
+    return groups[side];
+  };
+  const notes: [Element, "l" | "r"][] = [];
+  svg.querySelectorAll("circle, text").forEach((el) => {
+    if (el.tagName === "circle" && Math.abs(Number(el.getAttribute("r")) - 17) > 1) return;
+    const b = el.getBoundingClientRect();
+    const a = new DOMPoint(b.left, b.top).matrixTransform(inv);
+    const c = new DOMPoint(b.right, b.bottom).matrixTransform(inv);
+    if (c.x < x0) notes.push([el, "l"]);
+    else if (a.x > x1) notes.push([el, "r"]);
+  });
+  notes.forEach(([el, side]) => group(side).appendChild(el));
+  svg.querySelectorAll("line").forEach((l) => {
+    let [ax, ay, bx, by] = ["x1", "y1", "x2", "y2"].map((k) => Number(l.getAttribute(k)));
+    if (Math.abs(ay - by) > 2 || Math.abs(ax - bx) < 30 || (Math.min(ax, bx) >= x0 && Math.max(ax, bx) <= x1)) return;
+    // the line draws from its end point, so put the end on the object (the end nearer the middle of the plan)
+    const mid = (x0 + x1) / 2;
+    if (Math.abs(bx - mid) > Math.abs(ax - mid)) {
+      [ax, ay, bx, by] = [bx, by, ax, ay];
+      l.setAttribute("x1", String(ax));
+      l.setAttribute("y1", String(ay));
+      l.setAttribute("x2", String(bx));
+      l.setAttribute("y2", String(by));
+    }
+    l.classList.add("fp-lead");
+    l.style.setProperty("--len", String(Math.hypot(bx - ax, by - ay)));
+  });
+}
+
 export default function Floorplan() {
+  const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [svgs, setSvgs] = useState<{ plan: string; rooms: Record<string, string> } | null>(null);
   const [on, setOn] = useState<string | null>(null);
@@ -65,43 +120,60 @@ export default function Floorplan() {
     };
   }, []);
 
-  // which room is under the pointer, read off the plan as it is drawn (zoomed or not). Only a real move counts,
-  // so the zoom sliding a different room under a still pointer doesn't switch rooms by itself
-  const last = useRef<[number, number] | null>(null);
-  const track = (e: React.PointerEvent) => {
-    if (e.type === "pointermove" && last.current && Math.hypot(last.current[0] - e.clientX, last.current[1] - e.clientY) < 2) return;
-    last.current = [e.clientX, e.clientY];
-    const svg = stage.current?.querySelector<SVGSVGElement>(".fp-plan svg");
-    const m = svg?.getScreenCTM();
-    if (!svg || !m) return;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
-    const hit = ROOMS.find((r) => r.zones.some(([x0, y0, x1, y1]) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1));
-    setOn(hit?.id ?? null);
-  };
+  useEffect(() => {
+    if (!svgs) return;
+    stage.current?.querySelectorAll<SVGSVGElement>(".fp-room svg").forEach((svg, i) => rig(svg, ROOMS[i]));
+  }, [svgs]);
 
-  // zoom about the room's centre, as far as its callouts still fit in the box. Scaling about a point inside the room
-  // keeps whatever was under the pointer inside the room, so the hover holds steady
-  let transform: string | undefined;
-  const room = ROOMS.find((r) => r.id === on);
-  const el = stage.current;
-  if (room && el) {
+  // The plan at rest, in the stage's pixels: k is its scale, ox/oy where its corner sits
+  const rest = () => {
+    const el = stage.current;
+    if (!el) return null;
     const W = el.clientWidth;
     const H = el.clientHeight;
     const k = Math.min(W / VB.w, H / VB.h);
-    const px = (x: number) => (W - VB.w * k) / 2 + (x - VB.x) * k;
-    const py = (y: number) => (H - VB.h * k) / 2 + (y - VB.y) * k;
-    const [x0, y0, x1, y1] = frame(room).map((v, i) => (i % 2 ? py(v) : px(v)));
-    const c = centre(room);
-    const cx = px(c[0]);
-    const cy = py(c[1]);
-    const fit = (edge: number, at: number, far: number) => (Math.abs(far - at) < 1 ? Infinity : (edge - at) / (far - at));
-    const s = Math.max(1, Math.min(ZOOM, fit(0, cx, x0), fit(W, cx, x1), fit(0, cy, y0), fit(H, cy, y1)));
-    transform = `translate(${cx * (1 - s)}px, ${cy * (1 - s)}px) scale(${s})`;
+    return { W, H, k, ox: (W - VB.w * k) / 2, oy: (H - VB.h * k) / 2 };
+  };
+
+  // A room is picked by where it sits at rest. Once it is zoomed in, it holds while the pointer is on it, as drawn
+  // or where it was, and lets go (zooming back out) only when the pointer is off both, so the zoom moving rooms
+  // around under a still pointer never flips between them.
+  const track = (e: React.PointerEvent) => {
+    const el = stage.current;
+    const g = rest();
+    if (!el || !g) return;
+    // the stage's own box, untransformed: its offset in the floorplan box
+    const left = (box.current?.getBoundingClientRect().left ?? 0) + el.offsetLeft;
+    const top = (box.current?.getBoundingClientRect().top ?? 0) + el.offsetTop;
+    const p0 = { x: VB.x + (e.clientX - left - g.ox) / g.k, y: VB.y + (e.clientY - top - g.oy) / g.k };
+    const cur = ROOMS.find((r) => r.id === on);
+    if (cur) {
+      const m = el.querySelector<SVGSVGElement>(".fp-plan svg")?.getScreenCTM();
+      const pv = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : p0;
+      if (!inside(cur, p0) && !inside(cur, pv)) setOn(null);
+      return;
+    }
+    setOn(ROOMS.find((r) => inside(r, p0))?.id ?? null);
+  };
+
+  // bring the room to the centre of the box and zoom in as far as its callouts still fit around it
+  let transform: string | undefined;
+  const room = ROOMS.find((r) => r.id === on);
+  const g = room ? rest() : null;
+  if (room && g) {
+    const { W, H, k, ox, oy } = g;
+    const px = (x: number) => ox + (x - VB.x) * k;
+    const py = (y: number) => oy + (y - VB.y) * k;
+    const [x0, y0, x1, y1] = frame(room);
+    const [cx, cy] = centre(room).map((v, i) => (i ? py(v) : px(v)));
+    const reach = (half: number, d: number) => (d > 0.5 ? half / d : Infinity);
+    const s = Math.max(1, Math.min(ZOOM, reach(W / 2, cx - px(x0)), reach(W / 2, px(x1) - cx), reach(H / 2, cy - py(y0)), reach(H / 2, py(y1) - cy)));
+    transform = `translate(${W / 2 - s * cx}px, ${H / 2 - s * cy}px) scale(${s})`;
   }
 
   return (
-    <div className="floorplan" role="img" aria-label={room ? `Floorplan: ${room.label}` : "Floorplan"} onPointerMove={track} onPointerDown={track} onPointerLeave={() => setOn(null)}>
-      <div className="fp-stage" ref={stage} data-zoom={on ? "" : undefined} style={{ transform }}>
+    <div ref={box} className="floorplan" role="img" aria-label={room ? `Floorplan: ${room.label}` : "Floorplan"} onPointerMove={track} onPointerDown={track} onPointerLeave={() => setOn(null)}>
+      <div className="fp-stage" ref={stage} style={{ transform }}>
         {svgs && (
           <>
             <div className="fp-plan" dangerouslySetInnerHTML={{ __html: svgs.plan }} />
