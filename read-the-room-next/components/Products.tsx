@@ -10,6 +10,7 @@ import Pillow from "./Pillow";
 import ScalePillow from "./ScalePillow";
 import Mailbox from "./Mailbox";
 import Umbrella from "./Umbrella";
+import CookieJar from "./CookieJar";
 import Shop from "./Shop";
 import Welcome from "./Welcome";
 import SiteHeader from "./SiteHeader";
@@ -27,6 +28,7 @@ const TABS = [
   { id: "scales", no: "RTR-BED-01 B", label: "Pros & Cons", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
   { id: "mailbox", no: "RTR-ENT-02", label: "New Mail", kind: "Mailbox", line: "Post mailbox with an unsubscribe geocache" },
   { id: "umbrella", no: "RTR-OBJ-03", label: "Forecast Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
+  { id: "cookiejar", no: "RTR-KIT-01", label: "Accept Cookie Jar", kind: "Cookie jar", line: "Glass jar of cookies with a consent banner on the lid" },
 ] as const;
 // "shop" is the home page: the welcome screen, then the shop below it; the product tabs open from its cards
 type Tab = "shop" | "checkout" | (typeof TABS)[number]["id"];
@@ -108,6 +110,10 @@ export default function Products() {
       <div className={stage(tab, "umbrella")} id="p-umbrella" hidden={!shown(tab, "umbrella")}>
         <Umbrella />
         <AddToCart id="umbrella" />
+      </div>
+      <div className={stage(tab, "cookiejar")} id="p-cookiejar" hidden={!shown(tab, "cookiejar")}>
+        <CookieJar />
+        <AddToCart id="cookiejar" />
       </div>
       <Footer items={TABS} />
       <CartPanel items={TABS} />
