@@ -331,6 +331,10 @@ html.cart-on body{overflow:hidden}
 .cats [data-room=ENT]{--sw:var(--c-sky)}
 .cats [data-room=OBJ]{--sw:var(--c-grey)}
 .shop-grid li[hidden]{display:none}
+.shop-grid[hidden]{display:none}
+.floorplan{margin:28px 0 0}
+.floorplan svg{display:block;width:100%;height:auto}
+.floorplan text{font-weight:50}
 
 /* ---------- checkout: shipping form left, cart summary right (drawn like a tag), and the note ---------- */
 .cart-actions a{display:flex;align-items:center;justify-content:center;min-height:50px;margin:0 -1px -1px 0;border:1px solid var(--blue);background:var(--blue);color:var(--on-blue);font:55 14px var(--sans);text-transform:uppercase;letter-spacing:.04em;text-decoration:none}

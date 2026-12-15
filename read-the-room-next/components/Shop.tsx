@@ -21,6 +21,8 @@ const ROOMS = [
   { code: "OBJ", label: "Object" },
 ] as const;
 const room = (p: ShopItem) => p.no.split("-")[1];
+// the FLOORPLAN tab swaps the shop grid for the whole-flat floorplan (FLOORPLAN_ALL), drawn inline so its text takes the site's TWK Burns
+const FLOOR = "FLOORPLAN";
 
 // how far ahead of the shop the category bar drops out of the header, so it is down before the shop arrives
 export const DROP_LEAD = 200;
@@ -31,6 +33,14 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
   const root = useRef<HTMLDivElement>(null);
   const [cat, setCat] = useState<string | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [plan, setPlan] = useState("");
+
+  useEffect(() => {
+    if (cat !== FLOOR || plan) return;
+    fetch("/floorplan/floorplan-all.svg")
+      .then((r) => r.text())
+      .then((t) => setPlan(t.slice(t.indexOf("<svg"))));
+  }, [cat, plan]);
 
   // while the shop is the page, its bar sits in the header's drawer
   useEffect(() => {
@@ -106,6 +116,9 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
           <div className="shop-bar">
             <div className="cats" role="group" aria-label="Category">
               <b>Category</b>
+              <button type="button" aria-pressed={cat === FLOOR} onClick={() => setCat(cat === FLOOR ? null : FLOOR)}>
+                Floorplan
+              </button>
               <button type="button" aria-pressed={cat === null} onClick={() => setCat(null)}>
                 All objects
               </button>
@@ -123,7 +136,8 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
           </div>,
           slot,
         )}
-      <ul className="shop-grid">
+      {cat === FLOOR && <div className="floorplan" role="img" aria-label="Floorplan" dangerouslySetInnerHTML={{ __html: plan }} />}
+      <ul className="shop-grid" hidden={cat === FLOOR}>
         {items.map((p, i) => (
           <li key={p.id} hidden={cat !== null && room(p) !== cat}>
             <a href={`#${p.id}`} className="card">
