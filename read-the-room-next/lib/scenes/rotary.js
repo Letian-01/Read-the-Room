@@ -17,9 +17,9 @@ const field = document.getElementById('rotary-word');
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const deg = Math.PI/180;
 const STOP = -42*deg;            // the finger stop, at about half past four
-const FIRST = 56*deg;            // A sits this far anticlockwise of the stop
-const STEP = 11.6*deg;           // so Z ends up 14° clockwise of the stop: the longest pull
-const RW = 1.68, RH = 1.4, HOLE = .13, RP = 1.72;   // wheel, hole ring and hole radius; the letter plate under it
+const FIRST = 44*deg;            // A sits this far anticlockwise of the stop
+const STEP = 12.24*deg;          // so Z ends up 10° clockwise of the stop: the longest pull
+const RW = 1.73, RH = 1.46, HOLE = .145, RP = 1.77;   // wheel, hole ring and hole radius; the letter plate under it
 const angleOf = (i)=>STOP + FIRST + i*STEP;           // where letter i sits at rest
 const pullOf = (i)=>FIRST + i*STEP;                   // how far the wheel turns to bring it to the stop
 
@@ -31,10 +31,10 @@ function paintPlate(){
   const x = plate.getContext('2d'), k = S/2/RP, P = (vx, vy)=>[S/2 + vx*k, S/2 - vy*k];
   x.fillStyle = '#333333'; x.fillRect(0, 0, S, S);
   x.fillStyle = '#f7f7f7'; x.strokeStyle = '#f7f7f7'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `135 ${Math.round(.2*k)}px "RTR Burns", "TWK Burns", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  x.font = `135 ${Math.round(.235*k)}px "RTR Burns", "TWK Burns", "Helvetica Neue", Helvetica, Arial, sans-serif`;
   [...LETTERS].forEach((ch, i)=>{
     const a = angleOf(i), [cx, cy] = P(Math.cos(a)*RH, Math.sin(a)*RH);
-    x.lineWidth = .01*k; x.beginPath(); x.arc(cx, cy, .118*k, 0, 7); x.stroke();
+    x.lineWidth = .01*k; x.beginPath(); x.arc(cx, cy, .132*k, 0, 7); x.stroke();
     x.fillText(ch, cx, cy + .008*k);                  // letters stand upright, as on a real dial
   });
   plateMap.needsUpdate = true;
@@ -168,35 +168,37 @@ handset.position.set(0, REST.y, REST.z);
     const c0 = mesh(new T.CircleGeometry(.06, 16), FEET, 'CupHole'); c0.rotation.x = Math.PI/2; c0.position.y = -.985; cup.add(c0);
   } }
 // where the cord leaves the handset: under the earpiece, toward its outer edge
-const CORD_AT = new T.Vector3(-4.45, -.5, 0);   // the earpiece's outer end, as on the reference
+const CORD_AT = new T.Vector3(-4.45, -.5, 0), CORD_DIR = new T.Vector3(-.955, .2955, 0);   // and straight out of it   // the earpiece's outer end, as on the reference
 
 // ---------- the coiled cord: a helix wound round a path from the earpiece down to the left of the plinth ----------
 const cordMesh = mesh(new T.BufferGeometry(), CORD, 'Cord'); model.add(cordMesh);
 const sleeve = mesh(new T.CylinderGeometry(.1, .13, .35, 24), WHITE2, 'CordSleeve'); model.add(sleeve);
 const plug = mesh(new T.CylinderGeometry(.11, .14, .3, 24), WHITE2, 'CordGrommet'); plug.rotation.z = Math.PI/2; plug.position.set(-3.2, .58, 2.3); model.add(plug);
 class Coil extends T.Curve {
-  constructor(spine, turns, r){ super(); this.spine = spine; this.turns = turns; this.r = r;
+  constructor(spine, turns, r, len){ super(); this.spine = spine; this.turns = turns; this.r = r; this.len = len;
     this.F = spine.computeFrenetFrames(600, false); }
   getPoint(t, out = new T.Vector3()){
     const i = Math.min(599, Math.floor(t*600)), p = this.spine.getPointAt(t), th = t*this.turns*Math.PI*2;
     // keep the coil tight at both ends, where the cord is straight and moulded into a sleeve
-    const k = Math.min(1, t/.03, (1 - t)/.03);
+    // (the first .8in leaves the earpiece straight, so the coil never cuts into it)
+    const k = Math.min(1, Math.max(0, (t*this.len - .55)/.3), (1 - t)*this.len/.3);
     return out.copy(p).addScaledVector(this.F.normals[i], Math.cos(th)*this.r*k).addScaledVector(this.F.binormals[i], Math.sin(th)*this.r*k);
   }
 }
 const _a = new T.Vector3();
 function buildCord(){
-  handset.updateMatrix(); const A = _a.copy(CORD_AT).applyMatrix4(handset.matrix);
+  handset.updateMatrix(); const A = _a.copy(CORD_AT).applyMatrix4(handset.matrix), D = CORD_DIR.clone().transformDirection(handset.matrix);
   const lift = handset.position.y - REST.y;
   const spine = new T.CatmullRomCurve3([
-    A.clone(), A.clone().add(new T.Vector3(-.3, -.4, .05)),
-    new T.Vector3(-4.6, 3.1 + lift*.4, .9), new T.Vector3(-4.45, 1.5 + lift*.15, 2.3),
+    A.clone(), A.clone().addScaledVector(D, .6), A.clone().addScaledVector(D, 1.0).add(new T.Vector3(-.3, -.45, .1)),
+    A.clone().add(new T.Vector3(-1.05, -1.4, .3)),
+    new T.Vector3(-5.0, 3.3 + lift*.4, .7), new T.Vector3(-4.45, 1.5 + lift*.15, 2.3),
     new T.Vector3(-3.95, .55, 3.35), new T.Vector3(-3.4, .48, 3.25), new T.Vector3(-3.4, .58, 2.3), new T.Vector3(-3.32, .58, 2.3),
   ], false, 'centripetal');
   const len = spine.getLength(), turns = Math.round(len/.15);
-  const geo = new T.TubeGeometry(new Coil(spine, turns, .17), turns*14, .055, 10, false);
+  const geo = new T.TubeGeometry(new Coil(spine, turns, .17, len), turns*14, .055, 10, false);
   cordMesh.geometry.dispose(); cordMesh.geometry = geo;
-  sleeve.position.copy(A).lerp(spine.getPointAt(.02), .5); sleeve.lookAt(spine.getPointAt(.02)); sleeve.rotateX(Math.PI/2);
+  sleeve.position.copy(A).addScaledVector(D, .12); sleeve.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), D);
 }
 buildCord();
 
