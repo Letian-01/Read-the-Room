@@ -8,7 +8,7 @@ import { CartButton } from "./Cart";
 import { OFFSTAGE_ZOOM } from "./useThree";
 
 // crop tighter on the smaller objects so each fills its card
-export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86 };
+export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms: 0.9, pillow: 1.12, scales: 1.12, umbrella: 0.86, rotary: 0.68 };
 
 export type ShopItem = { id: string; no: string; label: string; kind: string; line: string };
 
