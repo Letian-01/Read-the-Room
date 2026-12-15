@@ -162,7 +162,7 @@ const BY_NAME = {
   AdhesivePad: 'foam', LogSheet: 'paper', Label: 'paper', Pencil: 'wood', Lead: 'graphite', Gasket: 'rubber',
   Shaft: 'metal', WhitePlastic: 'plastic', CanopyTop: 'nylon', Rib: 'darkmetal',
   MatPrint: 'fur', MatPile: 'fur', MatBacking: 'rubber',
-  JarGlass: 'glass', LidMetal: 'metal', CookieBanner: 'vinyl', Cookie: 'clay', ChocolateChip: 'clay',
+  JarGlass: 'glass', CookieBanner: 'vinyl', Cookie: 'clay', ChocolateChip: 'clay',
 };
 // a part printed from a texture sheet: the kind of the sheet cells its uvs fall in
 function sheetKind(mesh, mat){

@@ -1,8 +1,8 @@
-// Accept Cookie Jar (RTR-KIT-01): a glass penny-candy jar full of chocolate chip cookies, its brushed
-// metal screw lid carrying a cookie consent banner: "Choose your cookies", with "Accept all" as the
-// dark default button and "Reject non-essential cookies" as the pale one, after the user's mockup.
-// Accept all unscrews the lid and lifts it off. Reject non-essential cookies takes every cookie
-// away but the few essential ones at the bottom, and leaves the lid on.
+// Accept Cookie Jar (RTR-KIT-01): a round glass penny-candy jar full of chocolate chip cookies. Its lid is
+// the cookie consent pop-up itself: a white rounded rectangle printed "Choose your cookies", with
+// "Accept all" as the dark default button and "Reject non-essential cookies" as the pale one.
+// Accept all lifts the lid up on its hinge. Reject non-essential cookies takes every cookie
+// away but the few essential ones at the bottom, and leaves the lid down.
 // Units are inches; the ground is y = 0; the front of the jar faces +z.
 import { matte, pixelMat } from './lowpoly';
 import { mergeBufferGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -20,8 +20,8 @@ const canvas = (w, h)=>{ const c = document.createElement('canvas'); c.width = w
 const smoothTex = (t)=>{ t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
 
 // ---------- the banner on the lid ----------
-const FONT = '"TWK Burns", "Helvetica Neue", Helvetica, Arial, sans-serif';
-const BW = 1600, BH = 1100;                       // canvas px, for a 4 x 2.75 in sticker
+const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
+const BW = 1600, BH = 1100;                       // canvas px, for the 4.4 x 3.02 in lid
 const BTN = { accept: [110, 585, 1380, 170], reject: [110, 795, 1380, 170] };
 const BCan = canvas(BW, BH), bannerMap = smoothTex(new T.CanvasTexture(BCan));
 let choice = null, flash = null;                  // null (not chosen yet), 'all' or 'essential'
@@ -31,23 +31,23 @@ function paintBanner(){
   x.clearRect(0, 0, BW, BH);
   x.fillStyle = '#fbfbfb'; x.beginPath(); x.roundRect(0, 0, BW, BH, 70); x.fill();
   x.textBaseline = 'alphabetic'; x.textAlign = 'left';
-  x.fillStyle = '#1c1e21'; x.font = `120 118px ${FONT}`; x.fillText('Choose your cookies', 110, 230);
-  x.fillStyle = '#2b2d31'; x.font = `55 58px ${FONT}`;
-  x.fillText('Cookies help us to enhance your experience, tailor', 110, 340);
-  x.fillText('ads to your interests, and improve our website.', 110, 414);
-  x.fillText('Learn more and manage', 110, 494);
-  const lw = x.measureText('Learn more and manage').width; x.fillRect(110, 506, lw, 4);
+  x.fillStyle = '#1c1e21'; x.font = `bold 124px ${FONT}`; x.fillText('Choose your cookies', 110, 230);
+  x.fillStyle = '#2b2d31'; x.font = `62px ${FONT}`;
+  x.fillText('This jar uses cookies to sweeten your visit, remember', 110, 340);
+  x.fillText('your cravings, and keep the snacks coming.', 110, 414);
+  x.fillText('See ingredients and manage', 110, 494);
+  const lw = x.measureText('See ingredients and manage').width; x.fillRect(110, 504, lw, 4);
   // the buttons; the one just pressed (or chosen) shows it
   const on = (k)=>flash === k || (choice === 'all' && k === 'accept') || (choice === 'essential' && k === 'reject');
   pill(x, BTN.accept, on('accept') ? '#3a3d42' : '#1c1e21');
   pill(x, BTN.reject, on('reject') ? '#d3d6f6' : '#ecedfc', '#1c1e21');
-  x.textAlign = 'center'; x.font = `90 64px ${FONT}`;
-  x.fillStyle = '#ffffff'; x.fillText('Accept all', BW/2, BTN.accept[1] + 108);
-  x.fillStyle = '#1c1e21'; x.fillText('Reject non-essential cookies', BW/2, BTN.reject[1] + 108);
+  x.textAlign = 'center'; x.font = `bold 66px ${FONT}`;
+  x.fillStyle = '#ffffff'; x.fillText('Accept all', BW/2, BTN.accept[1] + 106);
+  x.fillStyle = '#1c1e21'; x.fillText('Reject non-essential cookies', BW/2, BTN.reject[1] + 106);
   bannerMap.needsUpdate = true;
 }
 paintBanner();
-document.fonts.load(`120 64px "TWK Burns"`).then(paintBanner).catch(()=>{})
+new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load().then(f=>{ document.fonts.add(f); paintBanner(); }).catch(()=>{})
   .finally(()=>document.getElementById('cookiejar-load')?.remove());
 
 // ---------- the cookie print: golden dough, darker baked edge, cracks, crumbs and chips ----------
@@ -98,8 +98,8 @@ const glassMat = (k)=>new T.ShaderMaterial({
     }`,
 });
 const GLASS = glassMat(1), GLASS_IN = glassMat(.55);
-const METAL = matte(T, 0x95999e, .1, { name: 'LidMetal' });
-const METAL2 = matte(T, 0x7d8186, .1, { name: 'LidMetal' });
+const LID = matte(T, 0xf4f4f2, .1, { name: 'WhitePlastic' });
+const LID2 = matte(T, 0xe2e2df, .1, { name: 'WhitePlastic' });
 const BANNER = pixelMat(T, { map: bannerMap, tex: [BW/8, BH/8], lo: .85, levels: 6, name: 'CookieBanner' });
 const DOUGH = pixelMat(T, { map: cookieMap, vertexColors: true, cell: .06, lo: .6, name: 'Cookie' });
 const CHIP = matte(T, 0x26130a, .04, { name: 'ChocolateChip' });
@@ -131,22 +131,32 @@ const surfaceAlong = (d, s = 0)=>d.clone().multiplyScalar(F(d.x, d.y, d.z, s)**(
 const normalAt = (p, s = 0)=>{ const e = .005, f = (x, y, z)=>F(x - C.x, y - C.y, z - C.z, s);
   return new T.Vector3(f(p.x + e, p.y, p.z) - f(p.x - e, p.y, p.z), f(p.x, p.y + e, p.z) - f(p.x, p.y - e, p.z), f(p.x, p.y, p.z + e) - f(p.x, p.y, p.z - e)).normalize(); };
 
-// the neck: a short round collar on the upper front shoulder, at 45 degrees as in the drawing
-const RN = 2.15;
-const AX = new T.Vector3(0, 1, 1).normalize();                       // the neck's axis
+// the opening and its lid: a rounded rectangle, the same shape as the consent banner, on the upper front
+// shoulder at 45 degrees as in the drawing; the lid lifts up on a hinge along its back edge
+const SW = 4.4, SH = 3.02, SR = .2;                                  // the lid (and banner): width, depth, corner radius
+const NW = SW - .4, NH = SH - .4, NR = .16;                          // the glass collar inside it
+const AX = new T.Vector3(0, 1, 1).normalize();                       // the opening's axis
 const P0 = surfaceAlong(AX);                                         // where the axis meets the body
-// for each point round the neck, how far along the axis it meets the body
+// across the opening: u along the jar (x), v up the slope toward the back (the banner's up)
 const basis = (()=>{ const u = new T.Vector3(1, 0, 0), v = AX.clone().cross(u); return [u, v]; })();
+// a rounded rectangle's outline, counter-clockwise, as [x, y] pairs
+function rr(w, h, r, seg = 8){ const p = [];
+  for (const [cx, cy, a0] of [[w/2 - r, h/2 - r, 0], [-w/2 + r, h/2 - r, .5], [-w/2 + r, -h/2 + r, 1], [w/2 - r, -h/2 + r, 1.5]])
+    for (let i = 0; i <= seg; i++){ const a = (a0 + i/seg*.5)*Math.PI; p.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); }
+  return p; }
+const rrShape = (w, h, r)=>{ const s = new T.Shape(), p = rr(w, h, r); s.moveTo(...p[0]); p.slice(1).forEach(q=>s.lineTo(...q)); s.closePath(); return s; };
+const inRR = (x, y, w, h, r)=>{ const dx = Math.max(Math.abs(x) - (w/2 - r), 0), dy = Math.max(Math.abs(y) - (h/2 - r), 0); return Math.abs(x) <= w/2 && Math.abs(y) <= h/2 && Math.hypot(dx, dy) <= r; };
 const insideAt = (p)=>F(p.x - C.x, p.y - C.y, p.z - C.z) < 1;
-function meetAt(a, r){
-  const q = P0.clone().addScaledVector(basis[0], Math.cos(a)*r).addScaledVector(basis[1], Math.sin(a)*r);
+// for each point round the collar, how far along the axis it meets the body
+function meetAt([x, y]){
+  const q = P0.clone().addScaledVector(basis[0], x).addScaledVector(basis[1], y);
   let lo = -4, hi = 3;                                                  // inside at lo, outside at hi
   for (let i = 0; i < 40; i++){ const m = (lo + hi)/2; if (insideAt(q.clone().addScaledVector(AX, m))) lo = m; else hi = m; }
   return [q, (lo + hi)/2];
 }
-const NS = 96;
-const meets = Array.from({ length: NS }, (_, i)=>meetAt(i/NS*Math.PI*2, RN));
-const NECK_TOP = Math.max(...meets.map(m=>m[1])) + .35;              // a short collar: the lid sits almost on the shoulder
+const outline = rr(NW, NH, NR, 10), NS = outline.length;
+const meets = outline.map(meetAt);
+const NECK_TOP = Math.max(...meets.map(m=>m[1])) + .3;               // a short collar: the lid sits almost on the shoulder
 
 // the glass shell, cast out from the centre, with a hole where the neck rises from it
 function shell(s){
@@ -162,7 +172,7 @@ function shell(s){
   }
   const P = (k)=>new T.Vector3(pos[k*3], pos[k*3 + 1], pos[k*3 + 2]);
   const inNeck = (a, b, c)=>{ const m = P(a).add(P(b)).add(P(c)).multiplyScalar(1/3).sub(P0), along = m.dot(AX);
-    return along > -2 && m.addScaledVector(AX, -along).length() < RN - .03; };
+    return along > -2 && inRR(m.dot(basis[0]), m.dot(basis[1]), NW - .06, NH - .06, NR); };
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++){
     const a = j*(NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
     if (!inNeck(a, b, c)) idx.push(a, b, c);
@@ -175,7 +185,7 @@ function shell(s){
 { const body = mesh(shell(0), GLASS, 'JarBody'); body.renderOrder = 4; body.userData.noShadow = true; model.add(body);
   // the inner face of the glass, a little in: the two together read as its thickness
   const inner = mesh(shell(.16), GLASS_IN, 'JarInner'); inner.renderOrder = 3; inner.userData.noShadow = true; model.add(inner); }
-{ // the neck: a glass collar from where it meets the body up to its rim, and the screw thread on it
+{ // the neck: a glass collar from where it meets the body up to its rim
   const pos = [], idx = [], ring = 3;
   for (let i = 0; i <= NS; i++){
     const [q, t0] = meets[i % NS];
@@ -186,31 +196,27 @@ function shell(s){
   const neck = mesh(g, GLASS, 'JarNeck'); neck.renderOrder = 4; neck.userData.noShadow = true; model.add(neck);
 }
 
-// ---------- the lid: a brushed steel screw cap, the banner stuck on its top ----------
+// ---------- the lid: a white rounded slab, the banner printed on its top, hinged along its back edge ----------
 const neckFrame = new T.Group(); neckFrame.name = 'NeckFrame';
 neckFrame.position.copy(P0).addScaledVector(AX, NECK_TOP);
 neckFrame.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), AX);
 model.add(neckFrame);
-const lidTip = new T.Group(), lid = new T.Group(); lid.name = 'Lid'; neckFrame.add(lidTip); lidTip.add(lid);
-const LR = RN + .14, LH = 1.0;
-{ const skirt = mesh(new T.CylinderGeometry(LR, LR, LH - .12, 64, 1, true), METAL, 'LidSkirt'); skirt.position.y = -LH/2 + .2 - .06; lid.add(skirt);
-  // a few rolled ridges round the skirt, as on a screw cap
-  for (const y of [-.62, -.38]){ const r = mesh(new T.TorusGeometry(LR, .035, 8, 96), METAL2, 'LidRidge'); r.rotation.x = Math.PI/2; r.position.y = y; lid.add(r); }
-  const hem = mesh(new T.TorusGeometry(LR - .02, .06, 10, 96), METAL2, 'LidHem'); hem.rotation.x = Math.PI/2; hem.position.y = -LH + .2; lid.add(hem);
-  // the top: a flat disc with a rounded shoulder
-  const top = mesh(new T.CylinderGeometry(LR - .1, LR - .1, .06, 96), METAL, 'LidTop'); top.position.y = .2 + .03; lid.add(top);
-  const shoulder = mesh(new T.TorusGeometry(LR - .1, .1, 12, 96), METAL, 'LidShoulder'); shoulder.rotation.x = Math.PI/2; shoulder.position.y = .16; lid.add(shoulder);
-  const inside = mesh(new T.CircleGeometry(LR - .02, 64), METAL2, 'LidInside'); inside.rotation.x = Math.PI/2; inside.position.y = -LH + .22; lid.add(inside); }
-// the banner: a rounded white sticker on the top, its text reading from the front
-const SW = 3.7, SH = 2.54;
-const banner = (()=>{ const s = new T.Shape(), r = .2;
-  s.moveTo(-SW/2 + r, -SH/2); s.lineTo(SW/2 - r, -SH/2); s.quadraticCurveTo(SW/2, -SH/2, SW/2, -SH/2 + r); s.lineTo(SW/2, SH/2 - r);
-  s.quadraticCurveTo(SW/2, SH/2, SW/2 - r, SH/2); s.lineTo(-SW/2 + r, SH/2); s.quadraticCurveTo(-SW/2, SH/2, -SW/2, SH/2 - r);
-  s.lineTo(-SW/2, -SH/2 + r); s.quadraticCurveTo(-SW/2, -SH/2, -SW/2 + r, -SH/2);
-  const g = new T.ShapeGeometry(s, 8), p = g.attributes.position, uv = g.attributes.uv;
+// lidTip: the hinge, on the lid's back edge (local -z is up the slope); lid: the slab, hung from it
+const lidTip = new T.Group(), lid = new T.Group(); lid.name = 'Lid';
+lidTip.position.set(0, .2, -SH/2); lid.position.set(0, -.2, SH/2); neckFrame.add(lidTip); lidTip.add(lid);
+const flat = (g)=>{ g.rotateX(-Math.PI/2); return g; };              // shape xy -> the lid's plane, shape y toward the back
+{ const slab = mesh(flat(new T.ExtrudeGeometry(rrShape(SW, SH, SR), { depth: .2, bevelEnabled: true, bevelThickness: .04, bevelSize: .04, bevelSegments: 3 })), LID, 'LidSlab');
+  lid.add(slab);
+  // a skirt under the edge that drops over the glass collar
+  const ring = rrShape(SW - .04, SH - .04, SR); ring.holes.push(new T.Path(rr(NW + .1, NH + .1, NR + .05).map(([x, y])=>new T.Vector2(x, y)).reverse()));
+  const skirt = mesh(flat(new T.ExtrudeGeometry(ring, { depth: .32, bevelEnabled: false })), LID2, 'LidSkirt'); skirt.position.y = -.32; lid.add(skirt);
+  // a small tab at the front edge to lift it by
+  const tab = mesh(flat(new T.ExtrudeGeometry(rrShape(.9, .3, .12), { depth: .12, bevelEnabled: false })), LID2, 'LidTab'); tab.position.set(0, .02, SH/2 + .08); lid.add(tab); }
+// the banner printed over the whole top, its text reading from the front
+const banner = (()=>{
+  const g = new T.ShapeGeometry(rrShape(SW - .02, SH - .02, SR), 8), p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i)/SW + .5, p.getY(i)/SH + .5);
-  g.rotateX(-Math.PI/2);                                              // lies on the lid, its top edge toward the back
-  const m = mesh(g, BANNER, 'CookieBanner'); m.position.y = .2 + .065; m.rotation.y = .08; return m; })();
+  const m = mesh(flat(g), BANNER, 'CookieBanner'); m.position.y = .2 + .045; return m; })();
 lid.add(banner);
 
 // ---------- the cookies ----------
@@ -324,20 +330,17 @@ let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sb = document.getElementById('cookiejar-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 // ---------- the lid and the cookies, eased toward their targets ----------
-const LIFT = new T.Vector3(-1.1, 2.4, -.3).applyQuaternion(neckFrame.quaternion.clone().invert());
 let lidGoal = 0, lidT = 0, goneGoal = 0, goneT = 0;
 function pose(){
-  // first it unscrews (one full turn, rising up the thread), then lifts off and tips back, its banner still facing you
-  const a = ease(Math.min(1, lidT/.55)), b = ease(Math.max(0, (lidT - .55)/.45));
-  lid.position.y = a*.45; lid.rotation.y = -a*Math.PI*2;
-  // (the offset is in world terms, up and back over the jar's left shoulder, turned into the neck's frame)
-  lidTip.position.copy(LIFT).multiplyScalar(b); lidTip.rotation.set(b*.3, 0, b*.15);
+  // it pops up a little at the front, then swings up and back on its hinge, like a pop-up being dismissed
+  const a = ease(Math.min(1, lidT/.25)), b = ease(Math.max(0, (lidT - .2)/.8));
+  lidTip.rotation.x = -(a*.12 + b*1.75);
 }
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1, (now - tween.s)/700), e = ease(k);
     cam.position.lerpVectors(tween.p0, tween.p, e); ctr.target.lerpVectors(tween.t0, tween.t, e); if (k === 1) tween = null; }
-  if (lidT !== lidGoal){ lidT = lidGoal > lidT ? Math.min(lidGoal, lidT + 1/80) : Math.max(lidGoal, lidT - 1/80); pose(); }
+  if (lidT !== lidGoal){ lidT = lidGoal > lidT ? Math.min(lidGoal, lidT + 1/60) : Math.max(lidGoal, lidT - 1/60); pose(); }
   if (goneT !== goneGoal){ goneT = goneGoal > goneT ? Math.min(goneGoal, goneT + 1/70) : Math.max(goneGoal, goneT - 1/70); placeCookies(goneT); }
   ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
 }
