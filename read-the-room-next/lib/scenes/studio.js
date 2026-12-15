@@ -166,7 +166,7 @@ const BY_NAME = {
   PhoneBody: 'plastic', PhoneTrim: 'plastic', PhoneCord: 'plastic', PhoneFeet: 'rubber', Chrome: 'metal', LetterPlate: 'satin',
   MugGlaze: 'ceramic', MugPrint: 'ceramic',
   PodWhite: 'ceramic', PodCable: 'satin', PodGrille: 'darkmetal', PodWell: 'plastic',
-  GumCase: 'clearplastic', GumFoil: 'metal', GumFoilInk: 'darkmetal', GumPaper: 'paper', Gum: 'clay', GumPrint: 'clay', GumLabel: 'paper', GumInsert: 'board',
+  GumCase: 'clearplastic', GumFoil: 'foil', GumFoilInk: 'foilink', GumPaper: 'paper', Gum: 'clay', GumPrint: 'clay', GumLabel: 'paper', GumInsert: 'board',
 };
 // a part printed from a texture sheet: the kind of the sheet cells its uvs fall in
 function sheetKind(mesh, mat){

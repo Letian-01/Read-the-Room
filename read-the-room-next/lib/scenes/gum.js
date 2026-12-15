@@ -4,6 +4,7 @@
 // the gum itself. Click a stick and it is pulled up out of the pack, turned to face you, and its
 // wrapper unfolds (silver foil outside, white paper inside) to show the gum and what it says.
 // Units are inches; the pack stands on y = 0, its front (the card) faces +z.
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { pixelMat, matte } from './lowpoly';
 
 export const GUM_DAYS = [
@@ -58,9 +59,9 @@ function tex(c, rep){ const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncod
 
 // foil: crumpled facets catching the light differently, a few creases (one tile = 1.5in)
 const foilCan = canvas(512, 512);
-{ const x = foilCan.getContext('2d'); x.fillStyle = '#c9cacb'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 900; i++){ const cx = rnd()*512, cy = rnd()*512, r = 6 + rnd()*26, k = 185 + rnd()*55 | 0;
-    x.fillStyle = `rgba(${k},${k},${k + 2},.35)`; x.beginPath();
+{ const x = foilCan.getContext('2d'); x.fillStyle = '#dcdde0'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 900; i++){ const cx = rnd()*512, cy = rnd()*512, r = 6 + rnd()*26, k = 165 + rnd()*90 | 0;
+    x.fillStyle = `rgba(${k},${k},${Math.min(255, k + 3)},.5)`; x.beginPath();
     const n = 3 + (rnd()*3 | 0); for (let j = 0; j < n; j++){ const a = j/n*Math.PI*2 + rnd(); x.lineTo(cx + Math.cos(a)*r, cy + Math.sin(a)*r); }
     x.fill(); }
   for (let i = 0; i < 70; i++){ let px = rnd()*512, py = rnd()*512; x.beginPath(); x.moveTo(px, py);
@@ -80,7 +81,7 @@ const numCan = canvas(NUM_W*COLS, NUM_H*ROWS), numMap = tex(numCan);
 const numCell = (d)=>[(d % COLS)*NUM_W, Math.floor(d/COLS)*NUM_H];
 function paintNumbers(){
   const x = numCan.getContext('2d'); x.clearRect(0, 0, numCan.width, numCan.height);
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#7b7c7e';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#8e9095';
   for (let d = 0; d < N; d++){ const [cx, cy] = numCell(d); x.font = `90 ${d < 9 ? 112 : 100}px ${FONT}`; x.fillText(String(d + 1), cx + NUM_W/2, cy + NUM_H/2 + 4); }
   numMap.needsUpdate = true;
 }
@@ -182,7 +183,8 @@ lid.add(mesh(ring(LH - WALL), CASE, 'GumCaseLid'));
   const back = mesh(new T.PlaneGeometry(CARD_W, CARD_H), INSERT, 'GumLabelBack'); back.rotation.y = Math.PI; back.position.copy(card.position); back.position.z -= .002; body.add(back); }
 
 // ---------- a wrapped stick, as it sits in the pack: one foil box and its number ----------
-const proxyGeo = inchUV(new T.BoxGeometry(SW, SL, 2*H2));
+// a slight bevel round every edge of the folded foil
+const proxyGeo = inchUV(new RoundedBoxGeometry(SW, SL, 2*H2, 4, .028));
 function numberGeo(d, w, h){
   const g = new T.PlaneGeometry(w, h), uv = g.attributes.uv, [cx, cy] = numCell(d);
   for (let i = 0; i < uv.count; i++){ uv.setXY(i, (cx + uv.getX(i)*NUM_W)/numCan.width, 1 - (cy + (1 - uv.getY(i))*NUM_H)/numCan.height); }
@@ -234,7 +236,7 @@ function buildRig(stick){
   const num = mesh(numberGeo(d, ...NUM_SIZE), INK, 'GumFoilInk');
   num.rotation.y = Math.PI; num.position.set(W/2, NUM_Y, -.0015); right.top.add(num);
   // the gum, lying on the paper; its words on top
-  const gum = mesh(new T.BoxGeometry(GW, GL, GT), GUM, 'Gum'); gum.position.z = -H2 + .004 + GT/2; rig.add(gum);
+  const gum = mesh(new RoundedBoxGeometry(GW, GL, GT, 3, .02), GUM, 'Gum'); gum.position.z = -H2 + .004 + GT/2; rig.add(gum);
   const pm = pixelMat(T, { map: gumMap(d), tex: [GL*40, GW*40], ...G, name: 'GumPrint' });
   const print = mesh(new T.PlaneGeometry(GL, GW), pm, 'GumPrint'); print.geometry.rotateZ(Math.PI/2);
   print.position.z = gum.position.z + GT/2 + .0008; rig.add(print);

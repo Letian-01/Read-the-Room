@@ -30,6 +30,8 @@ export const KINDS = {
   satin:   { roughness: .42, clearcoat: .2, clearcoatRoughness: .3, pat: PEEL, scale: .1, amp: .0015, tint: .01, rough: .08, env: .9 },
   metal:   { roughness: .28, metalness: 1, pat: BRUSHED, scale: .03, amp: .0015, tint: .03, rough: .15, env: 1.2 },
   darkmetal:{ roughness: .4, metalness: .6, pat: BRUSHED, scale: .03, amp: .0015, tint: .02, rough: .12, env: 1 },
+  foil:    { roughness: .1, metalness: 1, clearcoat: .4, clearcoatRoughness: .06, pat: FINE, scale: .09, amp: .004, tint: .05, rough: .25, env: 1.9 },
+  foilink: { roughness: .2, metalness: .95, clearcoat: .3, clearcoatRoughness: .12, pat: FINE, scale: .09, amp: .0035, tint: .02, rough: .1, env: 1.5 },
   coin:    { roughness: .22, metalness: 1, pat: FINE, scale: .01, amp: .001, tint: .04, rough: .15, env: 1.3 },
   graphite:{ roughness: .45, metalness: .4, pat: FINE, scale: .01, amp: .002, tint: .05, rough: .1, env: .9 },
   plastic: { roughness: .3, clearcoat: .1, clearcoatRoughness: .3, pat: FINE, scale: .04, amp: .0008, tint: .01, rough: .08, env: 1 },

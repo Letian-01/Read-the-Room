@@ -11,6 +11,9 @@ import Logo from "./Logo";
 import { cart, useCart } from "./cartStore";
 import type { CartItem } from "./Cart";
 
+// The public address the receipt's QR codes link to (one per product tab, e.g. SITE + "#mug").
+const SITE = "https://read-the-room-chi.vercel.app/";
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 const ROOM: Record<string, string> = { BED: "ink", LIV: "blue", ENT: "sky", OBJ: "grey", KIT: "paper" };
@@ -102,8 +105,9 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
 
   // a QR code per item, linking back to its product tab: ink modules on a paper square, 3 cells like the picture.
   // Modules snap to whole device pixels at the 3x export so they stay crisp and scannable.
+  // Always the live site, wherever the receipt is made, so the codes match the printed ones in qr-codes/.
   const qr = (id: string, qx: number, qy: number) => {
-    const code = QRCode.create(`${location.origin}${location.pathname}#${id}`, { errorCorrectionLevel: "M" });
+    const code = QRCode.create(`${SITE}#${id}`, { errorCorrectionLevel: "M" });
     const n = code.modules.size, quiet = 2;
     const cell = Math.floor((TH * S) / (n + 2 * quiet)) / S;
     const off = (TH - cell * n) / 2;
