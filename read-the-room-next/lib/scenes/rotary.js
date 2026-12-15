@@ -19,7 +19,7 @@ const deg = Math.PI/180;
 const STOP = -42*deg;            // the finger stop, at about half past four
 const FIRST = 56*deg;            // A sits this far anticlockwise of the stop
 const STEP = 11.6*deg;           // so Z ends up 14° clockwise of the stop: the longest pull
-const RW = 1.62, RH = 1.34, HOLE = .118, RP = 1.66;   // wheel, hole ring and hole radius; the letter plate under it
+const RW = 1.68, RH = 1.4, HOLE = .13, RP = 1.72;   // wheel, hole ring and hole radius; the letter plate under it
 const angleOf = (i)=>STOP + FIRST + i*STEP;           // where letter i sits at rest
 const pullOf = (i)=>FIRST + i*STEP;                   // how far the wheel turns to bring it to the stop
 
@@ -31,11 +31,11 @@ function paintPlate(){
   const x = plate.getContext('2d'), k = S/2/RP, P = (vx, vy)=>[S/2 + vx*k, S/2 - vy*k];
   x.fillStyle = '#333333'; x.fillRect(0, 0, S, S);
   x.fillStyle = '#f7f7f7'; x.strokeStyle = '#f7f7f7'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `120 ${Math.round(.15*k)}px "RTR Burns", "TWK Burns", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  x.font = `135 ${Math.round(.2*k)}px "RTR Burns", "TWK Burns", "Helvetica Neue", Helvetica, Arial, sans-serif`;
   [...LETTERS].forEach((ch, i)=>{
     const a = angleOf(i), [cx, cy] = P(Math.cos(a)*RH, Math.sin(a)*RH);
-    x.lineWidth = .01*k; x.beginPath(); x.arc(cx, cy, .098*k, 0, 7); x.stroke();
-    x.fillText(ch, cx, cy + .006*k);                  // letters stand upright, as on a real dial
+    x.lineWidth = .01*k; x.beginPath(); x.arc(cx, cy, .118*k, 0, 7); x.stroke();
+    x.fillText(ch, cx, cy + .008*k);                  // letters stand upright, as on a real dial
   });
   plateMap.needsUpdate = true;
 }
@@ -47,6 +47,8 @@ new FontFace('RTR Burns', 'url(/fonts/TWKBurns-VariableUpright.ttf)', { weight: 
 // ---------- materials (the studio layer gives each its physical twin by name, see studio.js) ----------
 const G = { cell: 1/14, mid: 3, grad: .02 };
 const WHITE = matte(T, 0xf2f1ec, G, { name: 'PhoneBody' });
+// the turned cups are drawn from both sides, so they read solid from every angle, never see-through
+const CUP = matte(T, 0xf2f1ec, G, { name: 'PhoneBody', side: T.DoubleSide });
 const WHITE2 = matte(T, 0xe4e3de, G, { name: 'PhoneTrim' });
 const CHROME = matte(T, 0xc6c7c8, G, { name: 'Chrome' });
 const CORD = matte(T, 0xeeede8, G, { name: 'PhoneCord' });
@@ -149,7 +151,8 @@ const wheel = new T.Group(); wheel.name = 'FingerWheel'; wheel.position.z = .03;
 
 // ---------- the handset, across the cradle ----------
 const handset = new T.Group(); handset.name = 'Handset'; model.add(handset);
-const REST = { y: TOP + 1.62, z: CZ };
+// the handle lies right on the prongs' saddles
+const REST = { y: TOP + 1.36, z: CZ };
 handset.position.set(0, REST.y, REST.z);
 { const handle = new T.CatmullRomCurve3([[-3.25, -.55], [-2.75, .02], [-1.6, .24], [0, .3], [1.6, .24], [2.75, .02], [3.25, -.55]].map(([x, y])=>new T.Vector3(x, y, 0)));
   const h = mesh(new T.TubeGeometry(handle, 128, .36, 32, false), WHITE, 'Handle'); h.scale.z = 1.18; handset.add(h);
@@ -157,7 +160,7 @@ handset.position.set(0, REST.y, REST.z);
   const cupProfile = [[0, .3], [.34, .3], [.56, .2], [.8, -.02], [.97, -.28], [1.06, -.56], [1.08, -.8], [1.03, -.95], [.9, -1.01], [.85, -.97], [0, -.97]].map(([r, y])=>new T.Vector2(r, y));
   for (const sx of [-1, 1]){
     const cup = new T.Group(); cup.position.set(sx*3.55, -.62, 0); cup.rotation.z = sx*.3; handset.add(cup);
-    cup.add(mesh(new T.LatheGeometry(cupProfile, 96), WHITE, sx < 0 ? 'Earpiece' : 'Mouthpiece'));
+    cup.add(mesh(new T.LatheGeometry(cupProfile, 96), CUP, sx < 0 ? 'Earpiece' : 'Mouthpiece'));
     // the cap with its ring of holes, facing down
     const capR = mesh(new T.TorusGeometry(.6, .03, 12, 64), WHITE2, 'CupRing'); capR.rotation.x = Math.PI/2; capR.position.y = -.99; cup.add(capR);
     for (let i = 0; i < 8; i++){ const a = i/8*Math.PI*2, d = mesh(new T.CircleGeometry(.05, 16), FEET, 'CupHole');
@@ -165,7 +168,7 @@ handset.position.set(0, REST.y, REST.z);
     const c0 = mesh(new T.CircleGeometry(.06, 16), FEET, 'CupHole'); c0.rotation.x = Math.PI/2; c0.position.y = -.985; cup.add(c0);
   } }
 // where the cord leaves the handset: under the earpiece, toward its outer edge
-const CORD_AT = new T.Vector3(-3.55 - .35, -.62 - 1.0, .1);
+const CORD_AT = new T.Vector3(-4.45, -.5, 0);   // the earpiece's outer end, as on the reference
 
 // ---------- the coiled cord: a helix wound round a path from the earpiece down to the left of the plinth ----------
 const cordMesh = mesh(new T.BufferGeometry(), CORD, 'Cord'); model.add(cordMesh);
@@ -184,16 +187,16 @@ class Coil extends T.Curve {
 const _a = new T.Vector3();
 function buildCord(){
   handset.updateMatrix(); const A = _a.copy(CORD_AT).applyMatrix4(handset.matrix);
-  const lift = A.y - (REST.y - 1.62);
+  const lift = handset.position.y - REST.y;
   const spine = new T.CatmullRomCurve3([
-    A.clone(), A.clone().add(new T.Vector3(-.15, -.5, .1)),
+    A.clone(), A.clone().add(new T.Vector3(-.3, -.4, .05)),
     new T.Vector3(-4.6, 3.1 + lift*.4, .9), new T.Vector3(-4.45, 1.5 + lift*.15, 2.3),
     new T.Vector3(-3.95, .55, 3.35), new T.Vector3(-3.4, .48, 3.25), new T.Vector3(-3.4, .58, 2.3), new T.Vector3(-3.32, .58, 2.3),
   ], false, 'centripetal');
   const len = spine.getLength(), turns = Math.round(len/.15);
   const geo = new T.TubeGeometry(new Coil(spine, turns, .17), turns*14, .055, 10, false);
   cordMesh.geometry.dispose(); cordMesh.geometry = geo;
-  sleeve.position.copy(A).add(new T.Vector3(-.04, .1, 0)); sleeve.lookAt(spine.getPointAt(.02)); sleeve.rotateX(Math.PI/2);
+  sleeve.position.copy(A).lerp(spine.getPointAt(.02), .5); sleeve.lookAt(spine.getPointAt(.02)); sleeve.rotateX(Math.PI/2);
 }
 buildCord();
 
