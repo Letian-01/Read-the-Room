@@ -88,10 +88,10 @@ const glassMat = (k)=>new T.ShaderMaterial({
       float f = 1. - abs(dot(n, v)), edge = pow(f, 2.6);
       vec3 r = reflect(-v, n);
       // two softboxes: the key upper front left, a tall strip behind right; and a bright ceiling
-      float key = smoothstep(.86, .97, dot(r, normalize(vec3(-.55, .65, .55))));
+      float key = smoothstep(.94, .995, dot(r, normalize(vec3(-.55, .65, .55))));
       float rim = smoothstep(.9, .985, dot(r, normalize(vec3(.75, .2, -.35))));
       float ceil = smoothstep(.7, 1., r.y)*.12;
-      float spec = key*.85 + rim*.6 + ceil*f;
+      float spec = key*.6 + rim*.5 + ceil*f;
       vec3 col = mix(vec3(.93, .95, .96), vec3(.22, .25, .27), smoothstep(.15, .95, f));
       float a = (.035 + edge*.62)*uK;
       gl_FragColor = vec4(mix(col, vec3(1.), spec/(spec + a + 1e-3)), clamp(a + spec*.8*uK, 0., 1.));
@@ -114,20 +114,29 @@ const model = new T.Group(); model.name = 'CookieJar'; scene.add(model);
 const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.name = name; return m; };
 
 // ---------- the jar body: a rounded, squarish glass barrel (a superellipsoid) ----------
-const A = new T.Vector3(4.5, 3.2, 3.0), E1 = .42, E2 = .62;       // half width, height, depth; roundness up/down and around
-const C = new T.Vector3(0, A.y + .02, 0);                           // its centre
-const sp = (v, e)=>Math.sign(v)*Math.abs(v)**e;
-// inside test, < 1 inside: F is the superellipsoid's implicit function of a point relative to the centre
-const F = (x, y, z, a = A)=>(Math.abs(x/a.x)**(2/E2) + Math.abs(z/a.z)**(2/E2))**(E2/E1) + Math.abs(y/a.y)**(2/E1);
-// where a ray from the centre leaves the body
-const surfaceAlong = (d)=>d.clone().multiplyScalar(F(d.x, d.y, d.z)**(-E1/2)).add(C);
+// ---------- the jar body: a round glass drum lying on its side, after the user's side drawing ----------
+// Seen from the side it is a circle with a flat bottom; its two round ends face left and right (x), with
+// softly rounded edges; the mouth is a round collar on the upper front shoulder, at 45 degrees, its lid slanting toward you.
+const HL = 3.7, RB = 4.1, BOT = .82;                                 // half length along x, the drum's radius, the flat bottom (share of RB below the centre)
+const C = new T.Vector3(0, RB*BOT + .02, 0);                         // the drum's axis, at the centre
+// the jar's implicit function of a point relative to the centre, < 1 inside, for a jar shrunk by s all round;
+// it scales as the 6th power of distance from the centre, so a ray from the centre meets the surface at F(d)^(-1/6)
+function F(x, y, z, s = 0){
+  const r = RB - s, h = HL - s;
+  // round above the axis, a rounded square below it, so the bottom sits flat
+  const rho = y >= 0 ? Math.hypot(y, z) : (Math.abs(y/BOT)**4 + Math.abs(z)**4)**.25;
+  return (Math.abs(x)/h)**6 + (rho/r)**6;
+}
+const surfaceAlong = (d, s = 0)=>d.clone().multiplyScalar(F(d.x, d.y, d.z, s)**(-1/6)).add(C);
+const normalAt = (p, s = 0)=>{ const e = .005, f = (x, y, z)=>F(x - C.x, y - C.y, z - C.z, s);
+  return new T.Vector3(f(p.x + e, p.y, p.z) - f(p.x - e, p.y, p.z), f(p.x, p.y + e, p.z) - f(p.x, p.y - e, p.z), f(p.x, p.y, p.z + e) - f(p.x, p.y, p.z - e)).normalize(); };
 
-// the neck: a short round collar on the upper front shoulder, leaning toward the viewer
-const RN = 2.3;
-const AX = new T.Vector3(.2, 1, .55).normalize();                    // the neck's axis
-const P0 = surfaceAlong(new T.Vector3(.3, 1, .42).normalize());       // where the axis meets the body
+// the neck: a short round collar on the upper front shoulder, at 45 degrees as in the drawing
+const RN = 2.15;
+const AX = new T.Vector3(0, 1, 1).normalize();                       // the neck's axis
+const P0 = surfaceAlong(AX);                                         // where the axis meets the body
 // for each point round the neck, how far along the axis it meets the body
-const basis = (()=>{ const u = new T.Vector3(1, 0, 0).cross(AX).normalize(), v = AX.clone().cross(u); return [u, v]; })();
+const basis = (()=>{ const u = new T.Vector3(1, 0, 0), v = AX.clone().cross(u); return [u, v]; })();
 const insideAt = (p)=>F(p.x - C.x, p.y - C.y, p.z - C.z) < 1;
 function meetAt(a, r){
   const q = P0.clone().addScaledVector(basis[0], Math.cos(a)*r).addScaledVector(basis[1], Math.sin(a)*r);
@@ -137,35 +146,35 @@ function meetAt(a, r){
 }
 const NS = 96;
 const meets = Array.from({ length: NS }, (_, i)=>meetAt(i/NS*Math.PI*2, RN));
-const NECK_TOP = Math.max(...meets.map(m=>m[1])) + .75;              // the rim stands clear of the shoulder all round
+const NECK_TOP = Math.max(...meets.map(m=>m[1])) + .35;              // a short collar: the lid sits almost on the shoulder
 
-{ // the body, with a hole cut where the neck rises from it
-  const NU = 128, NV = 72, pos = [], nor = [], idx = [];
+// the glass shell, cast out from the centre, with a hole where the neck rises from it
+function shell(s){
+  const NU = 144, NV = 96, pos = [], nor = [], idx = [];
   for (let j = 0; j <= NV; j++){
     const eta = -Math.PI/2 + j/NV*Math.PI, ce = Math.cos(eta), se = Math.sin(eta);
     for (let i = 0; i <= NU; i++){
-      const w = -Math.PI + i/NU*Math.PI*2, cw = Math.cos(w), sw = Math.sin(w);
-      pos.push(C.x + A.x*sp(ce, E1)*sp(cw, E2), C.y + A.y*sp(se, E1), C.z + A.z*sp(ce, E1)*sp(sw, E2));
-      const n = new T.Vector3(sp(ce, 2 - E1)*sp(cw, 2 - E2)/A.x, sp(se, 2 - E1)/A.y, sp(ce, 2 - E1)*sp(sw, 2 - E2)/A.z);
-      if (n.lengthSq() < 1e-12) n.set(0, Math.sign(se) || 1, 0);
-      n.normalize(); nor.push(n.x, n.y, n.z);
+      // the poles of the grid on the drum's round ends (x), so its circles follow the drum
+      const w = i/NU*Math.PI*2, d = new T.Vector3(se, ce*Math.sin(w), ce*Math.cos(w));
+      const p = surfaceAlong(d, s), n = normalAt(p, s);
+      pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z);
     }
   }
   const P = (k)=>new T.Vector3(pos[k*3], pos[k*3 + 1], pos[k*3 + 2]);
   const inNeck = (a, b, c)=>{ const m = P(a).add(P(b)).add(P(c)).multiplyScalar(1/3).sub(P0), along = m.dot(AX);
-    return along > -3 && m.addScaledVector(AX, -along).length() < RN - .03; };
+    return along > -2 && m.addScaledVector(AX, -along).length() < RN - .03; };
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++){
     const a = j*(NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
-    if (!inNeck(a, c, b)) idx.push(a, c, b);
-    if (!inNeck(b, c, d)) idx.push(b, c, d);
+    if (!inNeck(a, b, c)) idx.push(a, b, c);
+    if (!inNeck(b, d, c)) idx.push(b, d, c);
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-  const body = mesh(g, GLASS, 'JarBody'); body.renderOrder = 4; body.userData.noShadow = true; model.add(body);
-  // the inner face of the glass, a little in: the two together read as its thickness
-  const inner = mesh(g, GLASS_IN, 'JarInner'); inner.renderOrder = 3; inner.userData.noShadow = true;
-  const t = .14; inner.scale.set(1 - t/A.x, 1 - t/A.y, 1 - t/A.z); inner.position.copy(C).multiplyScalar(t/A.y); model.add(inner);
+  return g;
 }
+{ const body = mesh(shell(0), GLASS, 'JarBody'); body.renderOrder = 4; body.userData.noShadow = true; model.add(body);
+  // the inner face of the glass, a little in: the two together read as its thickness
+  const inner = mesh(shell(.16), GLASS_IN, 'JarInner'); inner.renderOrder = 3; inner.userData.noShadow = true; model.add(inner); }
 { // the neck: a glass collar from where it meets the body up to its rim, and the screw thread on it
   const pos = [], idx = [], ring = 3;
   for (let i = 0; i <= NS; i++){
@@ -193,7 +202,7 @@ const LR = RN + .14, LH = 1.0;
   const shoulder = mesh(new T.TorusGeometry(LR - .1, .1, 12, 96), METAL, 'LidShoulder'); shoulder.rotation.x = Math.PI/2; shoulder.position.y = .16; lid.add(shoulder);
   const inside = mesh(new T.CircleGeometry(LR - .02, 64), METAL2, 'LidInside'); inside.rotation.x = Math.PI/2; inside.position.y = -LH + .22; lid.add(inside); }
 // the banner: a rounded white sticker on the top, its text reading from the front
-const SW = 4.0, SH = 2.75;
+const SW = 3.7, SH = 2.54;
 const banner = (()=>{ const s = new T.Shape(), r = .2;
   s.moveTo(-SW/2 + r, -SH/2); s.lineTo(SW/2 - r, -SH/2); s.quadraticCurveTo(SW/2, -SH/2, SW/2, -SH/2 + r); s.lineTo(SW/2, SH/2 - r);
   s.quadraticCurveTo(SW/2, SH/2, SW/2 - r, SH/2); s.lineTo(-SW/2 + r, SH/2); s.quadraticCurveTo(-SW/2, SH/2, -SW/2, SH/2 - r);
@@ -243,8 +252,8 @@ function cookieGeo(){
 const KINDS = 4, kinds = Array.from({ length: KINDS }, cookieGeo);
 
 // fill the jar: cookies against the glass face out toward it, the rest lie every which way
-const IN = new T.Vector3(A.x - .14, A.y - .14, A.z - .14);
-const FILL_TOP = C.y + A.y - .45;
+const IN = .3;                                                        // keep clear of the glass by this much
+const FLOOR = C.y - RB*BOT, FILL_TOP = C.y + RB - .75;
 const RIM = Array.from({ length: 10 }, (_, i)=>new T.Vector3(Math.cos(i/10*Math.PI*2)*R*1.02, 0, Math.sin(i/10*Math.PI*2)*R*1.02))
   .concat([new T.Vector3(0, TH, 0), new T.Vector3(0, -TH*.3, 0)]);
 const fits = (p, q)=>RIM.every(v=>{ const w = v.clone().applyQuaternion(q).add(p); return F(w.x - C.x, w.y - C.y, w.z - C.z, IN) < 1 && w.y < FILL_TOP + .5; });
@@ -253,10 +262,10 @@ const grad = (p)=>{ const h = .01, f = (x, y, z)=>F(x - C.x, y - C.y, z - C.z, I
 const UP = new T.Vector3(0, 1, 0);
 const placed = [];
 for (let tries = 0; tries < 9000 && placed.length < 90; tries++){
-  const p = new T.Vector3(C.x + (rnd()*2 - 1)*IN.x, C.y - A.y + .3 + rnd()*(FILL_TOP - (C.y - A.y + .3)), C.z + (rnd()*2 - 1)*IN.z);
+  const p = new T.Vector3(C.x + (rnd()*2 - 1)*HL, FLOOR + .3 + rnd()*(FILL_TOP - FLOOR - .3), C.z + (rnd()*2 - 1)*RB);
   const f = F(p.x - C.x, p.y - C.y, p.z - C.z, IN); if (f > .9) continue;
   let up;
-  if (f > .3 && p.y > C.y - A.y + 1.2) up = grad(p).lerp(new T.Vector3(rnd() - .5, rnd() - .5, rnd() - .5), .35).normalize();    // against the glass
+  if (f > .3 && p.y > FLOOR + 1.2) up = grad(p).lerp(new T.Vector3(rnd() - .5, rnd() - .5, rnd() - .5), .35).normalize();    // against the glass
   else up = new T.Vector3(rnd() - .5, 1.4 + rnd(), rnd() - .5).normalize();                                                  // lying down
   const q = new T.Quaternion().setFromUnitVectors(UP, up).multiply(new T.Quaternion().setFromAxisAngle(UP, rnd()*7));
   if (!fits(p, q)) continue;
@@ -298,10 +307,10 @@ const ctr = new T.OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.minDistance = 6; ctr.maxDistance = 90; ctr.autoRotateSpeed = 1.4;
 const lidAt = neckFrame.position.clone().addScaledVector(AX, .3);
 const V = {
-  hero:  [[7.5, 10.5, 17], [.2, 4.1, 0]],
+  hero:  [[-11, 9, 16.5], [0, 4.4, .3]],
   front: [[0, 6, 21], [0, 4, 0]],
   lid:   [lidAt.clone().addScaledVector(AX, 13).toArray(), lidAt.toArray()],
-  side:  [[21, 6, 2], [0, 4, 0]],
+  side:  [[-24, 6, 1], [0, 4.3, .4]],
 };
 let tween = null;
 function go(k){ const [p, t] = V[k]; tween = { p0: cam.position.clone(), t0: ctr.target.clone(), p: new T.Vector3(...p), t: new T.Vector3(...t), s: performance.now() }; }
@@ -315,14 +324,14 @@ let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sb = document.getElementById('cookiejar-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 // ---------- the lid and the cookies, eased toward their targets ----------
-const LIFT = new T.Vector3(-2.2, 2.0, -1.4).applyQuaternion(neckFrame.quaternion.clone().invert());
+const LIFT = new T.Vector3(-1.1, 2.4, -.3).applyQuaternion(neckFrame.quaternion.clone().invert());
 let lidGoal = 0, lidT = 0, goneGoal = 0, goneT = 0;
 function pose(){
   // first it unscrews (one full turn, rising up the thread), then lifts off and tips back, its banner still facing you
   const a = ease(Math.min(1, lidT/.55)), b = ease(Math.max(0, (lidT - .55)/.45));
   lid.position.y = a*.45; lid.rotation.y = -a*Math.PI*2;
   // (the offset is in world terms, up and back over the jar's left shoulder, turned into the neck's frame)
-  lidTip.position.copy(LIFT).multiplyScalar(b); lidTip.rotation.set(b*.2, 0, b*.2);
+  lidTip.position.copy(LIFT).multiplyScalar(b); lidTip.rotation.set(b*.3, 0, b*.15);
 }
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
