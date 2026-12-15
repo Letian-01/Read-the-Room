@@ -507,15 +507,6 @@ html.cart-on body{overflow:hidden}
 .co-note h2{margin:0 0 -2px;padding:calc(var(--u) - .36em) 0 .36em;line-height:calc(2 * var(--u))}
 .co-note p{margin:0 0 var(--u);line-height:var(--u);position:relative;top:calc(var(--u) / 2 - .36em)}
 .co-note-act button{box-sizing:border-box;min-height:0;height:calc(2 * var(--u) + 1px)}
-/* receipt preview: the receipt PNG is drawn on the same 32px cell, 28 cells wide, so at full size its grid is this grid.
-   It scrolls inside the dialog; the two buttons stay below it, two cells tall. */
-.co-rcpt{width:calc(min(28 * var(--u),round(down,100vw - 36px,var(--u))) + 2px);max-height:calc(100dvh - 36px);overflow:hidden}
-.co-rcpt[open]{display:flex;flex-direction:column}
-.co-rcpt-img{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
-.co-rcpt-img img{display:block;width:calc(28 * var(--u));max-width:100%;height:auto}
-.co-rcpt .co-note-act{flex:none;border-top:1px solid var(--rule)}
-.co-rcpt .co-note-act button{margin:0;border-width:0 0 0 1px}
-.co-rcpt .co-note-act button:first-child{border-left:0}
 
 /* ---------- the one site header, fixed: logo and line (SiteHeader), its height in --nav ----------
    Pages start below it. On the home page the shop's category / cart bar hangs in a drawer under it: --drop (0 to 1, set from
