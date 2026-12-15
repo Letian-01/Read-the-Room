@@ -337,7 +337,7 @@ html.cart-on body{overflow:hidden}
 .shop-grid[hidden]{display:none}
 html[data-floor] .welcome{display:none}
 .floorplan{position:relative;box-sizing:border-box;height:calc(100vh - var(--nav) - var(--bar-h,45px));padding:28px 0;overflow:clip;overflow-clip-margin:28px}
-.fp-stage{position:relative;height:100%;transform-origin:0 0;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.fp-stage{position:relative;height:100%;transform-origin:0 0;transition:transform .8s cubic-bezier(.45,0,.2,1)}
 .fp-plan,.fp-room{position:absolute;inset:0}
 .fp-room{visibility:hidden;pointer-events:none}
 .fp-room[data-on]{visibility:visible}

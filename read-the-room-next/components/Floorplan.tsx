@@ -15,16 +15,17 @@ const PLAN_X0 = 190;
 const PLAN_X1 = 930;
 
 type Box = [number, number, number, number];
-type Room = { id: string; label: string; dx: number; dy: number; zones: Box[]; notes: Box };
+type Room = { id: string; label: string; dx: number; dy: number; zones: Box[]; hot: Box; notes: Box };
 // all boxes are [x0, y0, x1, y1] in the plan artboard's units
 // dx, dy: where the plan sits in the room's artboard relative to the plan artboard
-// zones: the room's floor on the plan; notes: the room's product callouts
+// zones: the room's floor on the plan; hot: where hovering opens the room, set in a little from its walls;
+// notes: the room's product callouts
 const ROOMS: Room[] = [
-  { id: "entry", label: "Entry", dx: 51.67, dy: -19.19, zones: [[199.9, 132.7, 358.8, 552.8]], notes: [29, 228, 282, 484] },
-  { id: "living", label: "Living room", dx: -69.28, dy: -6.96, zones: [[358.6, 227.2, 917.7, 498.1], [357.8, 497.9, 533.6, 540.4]], notes: [945, 268, 1108, 435] },
-  { id: "objects", label: "Objects", dx: 49.15, dy: -8.77, zones: [[356.9, 540.4, 536.9, 792.8]], notes: [30, 563, 416, 786] },
-  { id: "bedroom", label: "Bedroom", dx: -66.85, dy: -25.36, zones: [[544.8, 496.9, 920.4, 790.4]], notes: [952, 553, 1108, 747] },
-  { id: "kitchen", label: "Kitchen", dx: 44.61, dy: -8.02, zones: [[204, 557, 352, 788]], notes: [30, 598, 313, 746] },
+  { id: "entry", label: "Entry", dx: 51.67, dy: -19.19, zones: [[199.9, 132.7, 358.8, 552.8]], hot: [211, 149, 342, 531], notes: [29, 228, 282, 484] },
+  { id: "living", label: "Living room", dx: -69.28, dy: -6.96, zones: [[358.6, 227.2, 917.7, 498.1], [357.8, 497.9, 533.6, 540.4]], hot: [374, 250, 898, 473], notes: [945, 268, 1108, 435] },
+  { id: "objects", label: "Objects", dx: 49.15, dy: -8.77, zones: [[356.9, 540.4, 536.9, 792.8]], hot: [383, 568, 512, 766], notes: [30, 563, 416, 786] },
+  { id: "bedroom", label: "Bedroom", dx: -66.85, dy: -25.36, zones: [[544.8, 496.9, 920.4, 790.4]], hot: [566, 531, 898, 766], notes: [952, 553, 1108, 747] },
+  { id: "kitchen", label: "Kitchen", dx: 44.61, dy: -8.02, zones: [[204, 557, 352, 788]], hot: [211, 568, 332, 766], notes: [30, 598, 313, 746] },
 ];
 
 // each artboard carries its own .cls-N styles: give every file its own prefix so they don't restyle each other,
@@ -49,16 +50,7 @@ const frame = (r: Room): Box => {
   return [Math.min(...all.map((b) => b[0])) - m, Math.min(...all.map((b) => b[1])) - m, Math.max(...all.map((b) => b[2])) + m, Math.max(...all.map((b) => b[3])) + m];
 };
 
-// The coloured floor shapes of each room on the plan, by their order in the FLOORPLAN artboard; a room is hovered only
-// on these. The kitchen floor isn't coloured, so it keeps its floor box (its zone) instead.
-const FILLS: Record<string, number[]> = { living: [0, 3, 5], objects: [1], bedroom: [2], entry: [4] };
-type Fills = Record<string, SVGGeometryElement[]>;
-
-const inside = (fills: Fills, r: Room, p: { x: number; y: number }) => {
-  const els = fills[r.id];
-  if (els?.length) return els.some((el) => el.isPointInFill(new DOMPoint(p.x, p.y)));
-  return r.zones.some(([x0, y0, x1, y1]) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1);
-};
+const inside = (r: Room, p: { x: number; y: number }) => p.x >= r.hot[0] && p.x <= r.hot[2] && p.y >= r.hot[1] && p.y <= r.hot[3];
 
 // Gather a room artboard's callouts so they can animate: the numbered circles and labels go into a group that
 // slides out from the plan, and each leader line is drawn from its object out to its label.
@@ -115,7 +107,6 @@ export default function Floorplan() {
   // (which would drop the callout rigging and the floor shapes the hover reads)
   const [svgs, setSvgs] = useState<{ plan: { __html: string }; rooms: Record<string, { __html: string }> } | null>(null);
   const [on, setOn] = useState<string | null>(null);
-  const fills = useRef<Fills>({});
 
   useEffect(() => {
     let live = true;
@@ -135,8 +126,6 @@ export default function Floorplan() {
   useEffect(() => {
     if (!svgs) return;
     stage.current?.querySelectorAll<SVGSVGElement>(".fp-room svg").forEach((svg, i) => rig(svg, ROOMS[i]));
-    const shapes = [...(stage.current?.querySelector(".fp-plan svg")?.children ?? [])].filter((el) => el.tagName !== "defs");
-    fills.current = Object.fromEntries(Object.entries(FILLS).map(([id, ix]) => [id, ix.map((i) => shapes[i] as SVGGeometryElement)]));
   }, [svgs]);
 
   // The plan at rest, in the stage's pixels: k is its scale, ox/oy where its corner sits
@@ -149,9 +138,16 @@ export default function Floorplan() {
     return { W, H, k, ox: (W - VB.w * k) / 2, oy: (H - VB.h * k) / 2 };
   };
 
-  // A room is picked by where it sits at rest. Once it is zoomed in, it holds while the pointer is on it, as drawn
-  // or where it was, and lets go (zooming back out) only when the pointer is off both, so the zoom moving rooms
-  // around under a still pointer never flips between them.
+  // Rooms are picked by their hover areas as they sit at rest, which never move, so the pick is steady while the
+  // zoom slides the drawing about. Off every area, an open room holds while the pointer is still on it as drawn;
+  // letting go waits a moment, so crossing the gap between two rooms glides straight from one to the next.
+  const leave = useRef(0);
+  const pick = (id: string | null) => {
+    window.clearTimeout(leave.current);
+    if (id) setOn(id);
+    else leave.current = window.setTimeout(() => setOn(null), 220);
+  };
+  useEffect(() => () => window.clearTimeout(leave.current), []);
   const track = (e: React.PointerEvent) => {
     const el = stage.current;
     const g = rest();
@@ -160,14 +156,15 @@ export default function Floorplan() {
     const left = (box.current?.getBoundingClientRect().left ?? 0) + el.offsetLeft;
     const top = (box.current?.getBoundingClientRect().top ?? 0) + el.offsetTop;
     const p0 = { x: VB.x + (e.clientX - left - g.ox) / g.k, y: VB.y + (e.clientY - top - g.oy) / g.k };
+    const hit = ROOMS.find((r) => inside(r, p0));
+    if (hit) return pick(hit.id);
     const cur = ROOMS.find((r) => r.id === on);
-    if (cur) {
-      const m = el.querySelector<SVGSVGElement>(".fp-plan svg")?.getScreenCTM();
-      const pv = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : p0;
-      if (!inside(fills.current, cur, p0) && !inside(fills.current, cur, pv)) setOn(null);
-      return;
+    const m = el.querySelector<SVGSVGElement>(".fp-plan svg")?.getScreenCTM();
+    if (cur && m) {
+      const pv = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      if (cur.zones.some(([x0, y0, x1, y1]) => pv.x >= x0 && pv.x <= x1 && pv.y >= y0 && pv.y <= y1)) return pick(cur.id);
     }
-    setOn(ROOMS.find((r) => inside(fills.current, r, p0))?.id ?? null);
+    pick(null);
   };
 
   // bring the room to the centre of the box and zoom in as far as its callouts still fit around it
@@ -186,7 +183,7 @@ export default function Floorplan() {
   }
 
   return (
-    <div ref={box} className="floorplan" role="img" aria-label={room ? `Floorplan: ${room.label}` : "Floorplan"} onPointerMove={track} onPointerDown={track} onPointerLeave={() => setOn(null)}>
+    <div ref={box} className="floorplan" role="img" aria-label={room ? `Floorplan: ${room.label}` : "Floorplan"} onPointerMove={track} onPointerDown={track} onPointerLeave={() => pick(null)}>
       <div className="fp-stage" ref={stage} style={{ transform }}>
         {svgs && (
           <>
