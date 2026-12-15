@@ -31,6 +31,8 @@ export const KINDS = {
   metal:   { roughness: .28, metalness: 1, pat: BRUSHED, scale: .03, amp: .0015, tint: .03, rough: .15, env: 1.2 },
   darkmetal:{ roughness: .4, metalness: .6, pat: BRUSHED, scale: .03, amp: .0015, tint: .02, rough: .12, env: 1 },
   foil:    { roughness: .1, metalness: 1, clearcoat: .4, clearcoatRoughness: .06, pat: FINE, scale: .09, amp: .004, tint: .05, rough: .25, env: 1.9 },
+  // foil whose look comes from a photo (its map): the photo already holds the shine, so less mirror
+  photofoil:{ roughness: .3, metalness: .55, clearcoat: .25, clearcoatRoughness: .1, pat: FINE, scale: .04, amp: .0008, tint: 0, rough: .08, env: 1.1 },
   foilink: { roughness: .2, metalness: .95, clearcoat: .3, clearcoatRoughness: .12, pat: FINE, scale: .09, amp: .0035, tint: .02, rough: .1, env: 1.5 },
   coin:    { roughness: .22, metalness: 1, pat: FINE, scale: .01, amp: .001, tint: .04, rough: .15, env: 1.3 },
   graphite:{ roughness: .45, metalness: .4, pat: FINE, scale: .01, amp: .002, tint: .05, rough: .1, env: .9 },
@@ -128,7 +130,7 @@ function realShader(sh, U, glass){
 
 // a physical material of the given kind; opts take the usual material options (color, map, side,
 // transparent, opacity, alphaMap, alphaTest, vertexColors, depthWrite, name). Unknown keys are dropped.
-const PASS = ['color', 'map', 'side', 'transparent', 'opacity', 'alphaMap', 'alphaTest', 'vertexColors', 'depthWrite', 'name', 'emissive', 'emissiveMap', 'emissiveIntensity'];
+const PASS = ['color', 'map', 'side', 'transparent', 'opacity', 'alphaMap', 'alphaTest', 'vertexColors', 'depthWrite', 'name', 'emissive', 'emissiveMap', 'emissiveIntensity', 'bumpMap', 'bumpScale'];
 export function realMat(T, kind, opts = {}){
   const K = KINDS[kind] || KINDS.plastic;
   const o = {}; for (const k of PASS) if (opts[k] !== undefined) o[k] = opts[k];

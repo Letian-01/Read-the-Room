@@ -57,34 +57,36 @@ const rnd = (()=>{ let s = 7; return ()=>(s = (s*16807) % 2147483647)/2147483647
 function tex(c, rep){ const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
   if (rep){ t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1/rep, 1/rep); } return t; }
 
-// foil: crumpled facets catching the light differently, a few creases (one tile = 1.5in)
-const foilCan = canvas(512, 512);
-{ const x = foilCan.getContext('2d'); x.fillStyle = '#dcdde0'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 900; i++){ const cx = rnd()*512, cy = rnd()*512, r = 6 + rnd()*26, k = 165 + rnd()*90 | 0;
-    x.fillStyle = `rgba(${k},${k},${Math.min(255, k + 3)},.5)`; x.beginPath();
-    const n = 3 + (rnd()*3 | 0); for (let j = 0; j < n; j++){ const a = j/n*Math.PI*2 + rnd(); x.lineTo(cx + Math.cos(a)*r, cy + Math.sin(a)*r); }
-    x.fill(); }
-  for (let i = 0; i < 70; i++){ let px = rnd()*512, py = rnd()*512; x.beginPath(); x.moveTo(px, py);
-    for (let j = 0; j < 4; j++){ px += (rnd() - .5)*90; py += (rnd() - .5)*90; x.lineTo(px, py); }
-    x.strokeStyle = rnd() < .5 ? 'rgba(255,255,255,.35)' : 'rgba(90,90,95,.25)'; x.lineWidth = .8 + rnd()*1.2; x.stroke(); } }
-const foilMap = tex(foilCan, 1.5);
+// foil: the reference photo of a wrapped stick, straightened to a front view (public/textures/gum-foil.jpg,
+// 2400 x 600). Across it runs the stick's length, from its bottom end (left) to its top; down it, its width,
+// from the -x side. Every stick has its own copy with its day's number printed on (see paintFoil); the
+// back panel takes a plain copy. A bump map made from the photo's emboss gives the foil its fine relief.
+const FOIL_W = 1024, FOIL_H = 256;
+const foilImg = new Image(); let foilReady = false;
+const foilMaps = Array.from({ length: N }, ()=>tex(canvas(FOIL_W, FOIL_H)));
+const foilPlain = tex(canvas(FOIL_W, FOIL_H));
+const foilBump = new T.TextureLoader().load('/textures/gum-foil-bump.jpg');
+const NUM_AT = .78;                                   // the number's centre, along the stick from its bottom end
+function paintFoil(t, d){
+  const x = t.image.getContext('2d');
+  if (foilReady) x.drawImage(foilImg, 0, 0, FOIL_W, FOIL_H); else { x.fillStyle = '#c4c5c8'; x.fillRect(0, 0, FOIL_W, FOIL_H); }
+  if (d !== null){
+    // printed upright for the stick standing in the pack, where the photo's right end is up
+    x.save(); x.translate(NUM_AT*FOIL_W, FOIL_H/2 + 6); x.rotate(Math.PI/2);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(38,40,46,.86)';
+    x.font = `90 ${d < 9 ? 200 : 176}px ${FONT}`; x.fillText(String(d + 1), 0, 0); x.restore();
+  }
+  t.needsUpdate = true;
+}
+function paintFoils(){ paintFoil(foilPlain, null); foilMaps.forEach((t, d)=>paintFoil(t, d)); }
+foilImg.onload = ()=>{ foilReady = true; paintFoils(); };
+foilImg.src = '/textures/gum-foil.jpg';
 
 // the paper lining: soft white with a fibre grain (one tile = 2in)
 const paperCan = canvas(256, 256);
 { const x = paperCan.getContext('2d'); x.fillStyle = '#f3f2ee'; x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 2500; i++){ const k = 220 + rnd()*35 | 0; x.fillStyle = `rgba(${k},${k},${k - 4},.25)`; x.fillRect(rnd()*256, rnd()*256, 1 + rnd()*3, 1); } }
 const paperMap = tex(paperCan, 2);
-
-// the numbers on the foil: one cell per day, 6 x 4
-const NUM_W = 160, NUM_H = 200;
-const numCan = canvas(NUM_W*COLS, NUM_H*ROWS), numMap = tex(numCan);
-const numCell = (d)=>[(d % COLS)*NUM_W, Math.floor(d/COLS)*NUM_H];
-function paintNumbers(){
-  const x = numCan.getContext('2d'); x.clearRect(0, 0, numCan.width, numCan.height);
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#8e9095';
-  for (let d = 0; d < N; d++){ const [cx, cy] = numCell(d); x.font = `90 ${d < 9 ? 112 : 100}px ${FONT}`; x.fillText(String(d + 1), cx + NUM_W/2, cy + NUM_H/2 + 4); }
-  numMap.needsUpdate = true;
-}
 
 // the gum, the reference's way: chalky white, blue flecks, a diamond pattern pressed in, and the day's words
 const GP = 560;                                       // px per inch
@@ -126,7 +128,7 @@ function paintCard(){
   cardMap.needsUpdate = true;
 }
 
-function paintAll(){ paintNumbers(); paintCard(); gumMaps.forEach((t, d)=>{ if (t){ paintGum(t.image, d); t.needsUpdate = true; } }); }
+function paintAll(){ paintFoils(); paintCard(); gumMaps.forEach((t, d)=>{ if (t){ paintGum(t.image, d); t.needsUpdate = true; } }); }
 paintAll();
 new FontFace('RTR Burns', 'url(/fonts/TWKBurns-VariableUpright.ttf)', { weight: '10 210' }).load()
   .then(f=>{ document.fonts.add(f); paintAll(); }).catch(()=>{})
@@ -135,10 +137,10 @@ new FontFace('RTR Burns', 'url(/fonts/TWKBurns-VariableUpright.ttf)', { weight: 
 // ---------- materials (the studio layer gives each its physical twin by name, see studio.js) ----------
 const G = { cell: 1/16, mid: 2, grad: .02 };
 const CASE = pixelMat(T, { color: 0xeef3f6, ...G, transparent: true, opacity: .26, side: T.DoubleSide, depthWrite: false, name: 'GumCase' });
-const FOIL = pixelMat(T, { color: 0xffffff, map: foilMap, ...G, name: 'GumFoil' });
-const FOIL_BACK = pixelMat(T, { color: 0xffffff, map: foilMap, ...G, side: T.BackSide, name: 'GumFoil' });
+// the foil is the sheet's underside, so it is drawn on back faces; the bump map passes to the physical twin
+function foilMat(map){ const m = pixelMat(T, { color: 0xffffff, map, ...G, side: T.BackSide, name: 'GumFoil' }); m.bumpMap = foilBump; m.bumpScale = .004; return m; }
+const FOILS = foilMaps.map(foilMat), FOIL_BACK = foilMat(foilPlain);
 const PAPER = pixelMat(T, { color: 0xffffff, map: paperMap, ...G, name: 'GumPaper' });
-const INK = pixelMat(T, { color: 0xffffff, map: numMap, ...G, transparent: true, depthWrite: false, name: 'GumFoilInk' });
 const GUM = matte(T, 0xf1efe8, G, { name: 'Gum' });
 const CARD = pixelMat(T, { map: cardMap, ...G, name: 'GumLabel' });
 const INSERT = matte(T, 0xf2f2f0, G, { name: 'GumInsert' });
@@ -151,16 +153,6 @@ const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(30, 1, .3, 400);
 const mesh = (geo, mat, name)=>{ const m = new T.Mesh(geo, mat); if (name) m.name = name; return m; };
 const model = new T.Group(); model.name = 'TellMeGum'; scene.add(model);
-
-// uvs in inches, projected along each face's normal, so the foil and paper grain keep their real size
-function inchUV(g){
-  const p = g.attributes.position, n = g.attributes.normal, uv = [];
-  for (let i = 0; i < p.count; i++){
-    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
-    if (az >= ax && az >= ay) uv.push(p.getX(i), p.getY(i)); else if (ax >= ay) uv.push(p.getZ(i), p.getY(i)); else uv.push(p.getX(i), p.getZ(i));
-  }
-  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); return g;
-}
 
 // ---------- the clear case: a rounded box, open at the top, and a flip-top lid hinged along the back ----------
 function rr(w, d, r){ const s = new T.Shape(), x = w/2, y = d/2;
@@ -182,65 +174,103 @@ lid.add(mesh(ring(LH - WALL), CASE, 'GumCaseLid'));
 { const card = mesh(new T.PlaneGeometry(CARD_W, CARD_H), CARD, 'GumLabel'); card.position.set(0, .07 + CARD_H/2, OD/2 + .004); body.add(card);
   const back = mesh(new T.PlaneGeometry(CARD_W, CARD_H), INSERT, 'GumLabelBack'); back.rotation.y = Math.PI; back.position.copy(card.position); back.position.z -= .002; body.add(back); }
 
-// ---------- a wrapped stick, as it sits in the pack: one foil box and its number ----------
-// a slight bevel round every edge of the folded foil
-const proxyGeo = inchUV(new RoundedBoxGeometry(SW, SL, 2*H2, 4, .028));
-function numberGeo(d, w, h){
-  const g = new T.PlaneGeometry(w, h), uv = g.attributes.uv, [cx, cy] = numCell(d);
-  for (let i = 0; i < uv.count; i++){ uv.setXY(i, (cx + uv.getX(i)*NUM_W)/numCan.width, 1 - (cy + (1 - uv.getY(i))*NUM_H)/numCan.height); }
-  return g;
+// ---------- the wrapper: one sheet of paper-backed foil, folded round the gum ----------
+// Laid flat, the sheet lies in z = 0 with the paper up (+z) and the foil down; u runs across the stick (x),
+// v along it (y), and the back panel, W x L, lies under the gum. It is folded after the user's drawing:
+// first the two long flaps come over the front, curling round the stick's sides, and meet in a zig-zag
+// seam (the flap from -x on top, its edge where the photo has its seam); then each end folds over the
+// front as well, taking the flaps with it. It opens the other way round: the ends, then the flaps.
+// All four edges of the sheet are cut in a zig-zag. Seen from the front, the folded stick is the photo.
+const W = SW, L = SL;
+const SEAM = .55;                                     // the seam, as a share of the width from the -x side (the photo's top)
+const E_TOP = .0975*L, E_BOT = .0625*L;               // how far each end tuck reaches over the front (as in the photo)
+const R_OUT = H2 + .004, R_IN = H2;                   // the flaps' curl round the sides; the outer flap lies just over the inner
+const R_FLAT = .003;                                  // past the gum's ends the paper is pressed flat
+const C_END = .06;                                    // the end tucks' curl
+const TOOTH = .1, DEPTH = .06, BAND = .16;            // the zig-zag cut: pitch, depth, and how far in the grid eases to it
+const F_OUT = Math.PI*R_OUT + SEAM*W + DEPTH/2;       // each flap's width, laid flat
+const F_IN = Math.PI*R_IN + (1 - SEAM)*W + DEPTH/2 + .06;
+const U0 = -W/2 - F_OUT, U1 = W/2 + F_IN;
+const V0 = -L/2 - Math.PI*C_END - E_BOT, V1 = L/2 + Math.PI*C_END + E_TOP;
+const NU = Math.ceil((U1 - U0)/.025), NV = Math.ceil((V1 - V0)/.025), NVERT = (NU + 1)*(NV + 1);
+const tri = (t)=>{ const f = ((t/TOOTH) % 1 + 1) % 1; return 1 - Math.abs(2*f - 1); };   // 0 at a tooth's tip, 1 in a notch
+const smooth = (a, b, t)=>{ const k = Math.min(1, Math.max(0, (t - a)/(b - a))); return k*k*(3 - 2*k); };
+// the flat sheet: a grid, its outermost rows pulled in to the teeth
+const FU = new Float32Array(NVERT), FV = new Float32Array(NVERT);
+for (let j = 0, k = 0; j <= NV; j++) for (let i = 0; i <= NU; i++, k++){
+  const u0 = U0 + i/NU*(U1 - U0), v0 = V0 + j/NV*(V1 - V0);
+  const cut = (e, t)=>e < BAND ? DEPTH*tri(t)*(1 - e/BAND) : 0;
+  FU[k] = u0 + cut(u0 - U0, v0) - cut(U1 - u0, v0);
+  FV[k] = v0 + cut(v0 - V0, u0) - cut(V1 - v0, u0);
 }
-const NUM_SIZE = [.6, .75], NUM_Y = SL/2 - .34;      // where the number sits: near the top of the foil
+// a curl of radius r through angle a, s past its hinge: how far out and how far up
+function bend(s, r, a){
+  if (s <= r*a){ const f = s/r; return [r*Math.sin(f), r*(1 - Math.cos(f))]; }
+  const e = s - r*a; return [r*Math.sin(a) + e*Math.cos(a), r*(1 - Math.cos(a)) + e*Math.sin(a)];
+}
+// fold the sheet: A gives each fold's angle, PI shut and near 0 open
+function fold(A, out){
+  for (let k = 0; k < NVERT; k++){
+    const u = FU[k], v = FV[k], av = Math.abs(v);
+    let x = u, y = v, z = 0;
+    const s = Math.abs(u) - W/2;
+    if (s > 0){
+      const outer = u < 0, flat = smooth(GL/2, L/2, av);
+      const r = (outer ? R_OUT : R_IN)*(1 - flat) + (outer ? 2*R_FLAT : R_FLAT)*flat;
+      const [o, h] = bend(s, r, outer ? A.out : A.in); x = Math.sign(u)*(W/2 + o); z = h;
+    }
+    const t = av - L/2;
+    if (t > 0){
+      const a = v > 0 ? A.top : A.bot, rho = C_END - z;
+      let o, h;
+      if (t <= C_END*a){ const f = t/C_END; o = rho*Math.sin(f); h = C_END - rho*Math.cos(f); }
+      else { const e = t - C_END*a; o = rho*Math.sin(a) + e*Math.cos(a); h = C_END - rho*Math.cos(a) + e*Math.sin(a); }
+      y = Math.sign(v)*(L/2 + o); z = h;
+    }
+    out[3*k] = x; out[3*k + 1] = y; out[3*k + 2] = z;
+  }
+  return out;
+}
+const SHUT = { out: Math.PI, in: Math.PI, top: Math.PI, bot: Math.PI };
+// uvs: the paper in inches; the foil where each point ends up on the shut stick's front, so the shut stick
+// shows the photo; the back panel's foil, as seen from behind
+const shutPos = fold(SHUT, new Float32Array(3*NVERT));
+const uvFlat = [], uvFront = [], uvBack = [];
+const c01 = (t)=>Math.min(1, Math.max(0, t));
+for (let k = 0; k < NVERT; k++){
+  uvFlat.push(FU[k], FV[k]);
+  uvFront.push(c01((shutPos[3*k + 1] + L/2)/L), 1 - c01((shutPos[3*k] + W/2)/W));
+  uvBack.push(c01((FV[k] + L/2)/L), c01((FU[k] + W/2)/W));
+}
+const UV_FLAT = new T.Float32BufferAttribute(uvFlat, 2), UV_FRONT = new T.Float32BufferAttribute(uvFront, 2), UV_BACK = new T.Float32BufferAttribute(uvBack, 2);
+const idxAll = [], idxFlap = [], idxBack = [];
+for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++){
+  const a = j*(NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+  const cu = (FU[a] + FU[d])/2, cv = (FV[a] + FV[d])/2, back = Math.abs(cu) < W/2 && Math.abs(cv) < L/2;
+  idxAll.push(a, b, d, a, d, c); (back ? idxBack : idxFlap).push(a, b, d, a, d, c);
+}
+const IDX_ALL = new T.Uint32BufferAttribute(idxAll, 1), IDX_FLAP = new T.Uint32BufferAttribute(idxFlap, 1), IDX_BACK = new T.Uint32BufferAttribute(idxBack, 1);
+// three views of one set of points: the paper (all of it), the foil of the flaps and ends, the foil of the back panel
+function sheetGeos(pos){
+  const nrm = new T.Float32BufferAttribute(new Float32Array(3*NVERT), 3);
+  const mk = (uv, idx)=>{ const g = new T.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nrm); g.setAttribute('uv', uv);
+    g.setIndex(idx); g.boundingSphere = new T.Sphere(new T.Vector3(), 2.6); return g; };
+  const geos = [mk(UV_FLAT, IDX_ALL), mk(UV_FRONT, IDX_FLAP), mk(UV_BACK, IDX_BACK)];
+  geos[0].computeVertexNormals(); return geos;
+}
+const SHUT_GEOS = sheetGeos(new T.Float32BufferAttribute(shutPos, 3));
+const setGeos = (s, geos)=>{ if (s.geos !== geos){ s.sheet.forEach((m, i)=>{ m.geometry = geos[i]; }); s.geos = geos; } };
 
-// ---------- the wrapper, unfolded on demand: a back panel with two long flaps and two end tucks ----------
-// Each flap folds in two: a narrow wall up the stick's side, then the part that lies over the front.
-// Laid flat, the wrapper is in the plane z = 0 of its group with the paper side up (+z) and the foil down.
-// Each segment is drawn twice from one geometry: paper on its front face, foil on its back face.
-const Z = new T.Vector3(0, 0, 1);
-function panel(len, span, zig){
-  // u runs out from the hinge (0 to len), v across it; the far edge can be serrated, like the reference's ends
-  const s = new T.Shape(); s.moveTo(0, -span/2); s.lineTo(len, -span/2);
-  if (zig){ const n = Math.round(span/.07); for (let i = 1; i <= n; i++) s.lineTo(len + (i % 2 ? .035 : 0), -span/2 + i/n*span); }
-  else s.lineTo(len, span/2);
-  s.lineTo(0, span/2); s.closePath();
-  return new T.ShapeGeometry(s);
-}
-function seg(parent, dir, len, span, zig){
-  const g = panel(len, span, zig), perp = new T.Vector3().crossVectors(Z, dir);
-  g.applyMatrix4(new T.Matrix4().makeBasis(dir, perp, Z));
-  const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), p.getY(i));
-  const grp = new T.Group(); parent.add(grp);
-  grp.add(mesh(g, PAPER, 'GumPaper')); grp.add(mesh(g, FOIL_BACK, 'GumFoil'));
-  return grp;
-}
-// a flap: hinge at `at` on the back panel's edge, pointing out along dir; wall then cover
-function flap(wrap, at, dir, span, wall, cover, zig){
-  const axis = new T.Vector3().crossVectors(dir, Z).normalize();
-  const h1 = new T.Group(); h1.position.copy(at); wrap.add(h1);
-  seg(h1, dir, wall, span);
-  const h2 = new T.Group(); h2.position.copy(dir).multiplyScalar(wall); h1.add(h2);
-  const top = seg(h2, dir, cover, span, zig);
-  return { h1, h2, top, axis, set(a1, a2){ h1.quaternion.setFromAxisAngle(axis, a1); h2.quaternion.setFromAxisAngle(axis, a2); } };
-}
+// a stick's own copy of the sheet, and the gum, made the first time it is opened
 function buildRig(stick){
   const d = stick.d, rig = new T.Group(); stick.grp.add(rig);
-  const wrap = new T.Group(); wrap.position.z = -H2; rig.add(wrap);
-  const L = SL, W = SW, w2 = 2*H2;
-  seg(wrap, new T.Vector3(1, 0, 0), W, L).position.x = -W/2;            // the back panel, paper up
-  const V = (x, y)=>new T.Vector3(x, y, 0);
-  // the ends fold first, so they tuck under the long flaps; the right flap goes on last, over the left
-  const ends = [flap(wrap, V(0, L/2), V(0, 1), W, w2 - .008, .34, true), flap(wrap, V(0, -L/2), V(0, -1), W, w2 - .008, .34, true)];
-  const left = flap(wrap, V(-W/2, 0), V(-1, 0), L, w2, W*.42);
-  const right = flap(wrap, V(W/2, 0), V(1, 0), L, w2 + .006, W);
-  // the day's number on the outside of the right flap, where it shows on the folded stick
-  const num = mesh(numberGeo(d, ...NUM_SIZE), INK, 'GumFoilInk');
-  num.rotation.y = Math.PI; num.position.set(W/2, NUM_Y, -.0015); right.top.add(num);
+  const pos = new T.Float32BufferAttribute(new Float32Array(shutPos), 3); pos.setUsage(T.DynamicDrawUsage);
   // the gum, lying on the paper; its words on top
   const gum = mesh(new RoundedBoxGeometry(GW, GL, GT, 3, .02), GUM, 'Gum'); gum.position.z = -H2 + .004 + GT/2; rig.add(gum);
   const pm = pixelMat(T, { map: gumMap(d), tex: [GL*40, GW*40], ...G, name: 'GumPrint' });
   const print = mesh(new T.PlaneGeometry(GL, GW), pm, 'GumPrint'); print.geometry.rotateZ(Math.PI/2);
   print.position.z = gum.position.z + GT/2 + .0008; rig.add(print);
-  stick.rig = { grp: rig, ends, left, right };
+  stick.rig = { grp: rig, pos, geos: sheetGeos(pos) };
 }
 
 // ---------- the 24 sticks ----------
@@ -251,10 +281,10 @@ for (let d = 0; d < N; d++){
   const grp = new T.Group(); grp.name = 'GumStick' + (d + 1); grp.userData.day = d;
   const home = new T.Vector3(xCol(c), BASE + r*STEP + SL/2, zRow(r));
   grp.position.copy(home); model.add(grp);
-  const proxy = new T.Group(); grp.add(proxy);
-  proxy.add(mesh(proxyGeo, FOIL, 'GumFoil'));
-  const num = mesh(numberGeo(d, ...NUM_SIZE), INK, 'GumFoilInk'); num.position.set(0, NUM_Y, H2 + .0015); proxy.add(num);
-  sticks.push({ d, grp, proxy, home, p: 0, goal: 0, rig: null });
+  const wrap = new T.Group(); wrap.position.z = -H2; grp.add(wrap);
+  const sheet = [mesh(SHUT_GEOS[0], PAPER, 'GumPaper'), mesh(SHUT_GEOS[1], FOILS[d], 'GumFoil'), mesh(SHUT_GEOS[2], FOIL_BACK, 'GumFoil')];
+  sheet.forEach((m)=>wrap.add(m));
+  sticks.push({ d, grp, sheet, geos: SHUT_GEOS, home, p: 0, goal: 0, rig: null });
 }
 
 // ---------- pulling a stick out and unfolding it ----------
@@ -277,16 +307,17 @@ function place(s, now){
     g.quaternion.copy(ID_Q).slerp(SHOW_Q, ease(fly));
   }
   if (p > .99) g.position.y += Math.sin(now/900 + s.d)*.03;
-  // the wrapper: the right flap opens, then the left, then both ends; paper keeps a little of its curl
+  // the wrapper, after the user's drawing: both ends open, then the outer flap, then the inner one;
+  // the paper keeps a little of its curl
   const open = p > .52;
   if (open && !s.rig) buildRig(s);
-  s.proxy.visible = !open;
-  if (s.rig){
-    s.rig.grp.visible = open;
-    const R = Math.PI/2, fold = (f, k, curl)=>{ const a = ease(span(k, 0, .7)), b = ease(span(k, .3, 1)); f.set(R - (R - curl)*b, R - (R - curl*.6)*a); };
-    fold(s.rig.right, span(p, .53, .72), .12);
-    fold(s.rig.left, span(p, .66, .84), .1);
-    s.rig.ends.forEach((e, i)=>fold(e, span(p, .8 + i*.04, .97 + i*.03), .16));
+  if (s.rig) s.rig.grp.visible = open;
+  setGeos(s, open ? s.rig.geos : SHUT_GEOS);
+  if (open){
+    const shut = (k, rest)=>Math.PI - (Math.PI - rest)*ease(k);
+    fold({ top: shut(span(p, .53, .7), .14), bot: shut(span(p, .56, .73), .14),
+      out: shut(span(p, .7, .86), .12), in: shut(span(p, .8, .97), .1) }, s.rig.pos.array);
+    s.rig.pos.needsUpdate = true; s.rig.geos[0].computeVertexNormals();
   }
 }
 
