@@ -48,35 +48,87 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const blue = css.getPropertyValue("--c-blue").trim() || "#3a69a3";
   const F = (w: number, px: number) => `${w} ${px}px 'TWK Burns', Helvetica, Arial, sans-serif`;
 
-  // laid out on a 32px grid (28 cells wide, the same cell as the cart and checkout panels) and drawn at 3x,
-  // so the saved PNG stays sharp when zoomed or printed. Rules sit on grid lines and text baselines stand on them.
-  const G = 32, W = 28 * G, M = 2 * G, lineH = 5 * G, TH = 3 * G, S = 3;
+  // Composed like the v3 product tags, on white: a punched hole, a frame whose top and bottom rules run past it,
+  // R / T / R down both margins, a bold title with a light line under it, the items as the "drawing" with
+  // dimension lines, and a spec block (labels top-left, values right) beside a BRAND cell holding the logo.
+  // Laid out on a 32px grid (28 cells wide, the same cell as the cart and checkout panels) and drawn at 3x,
+  // so the saved PNG stays sharp when zoomed or printed. Rules sit on grid lines; text hangs its cap from a line
+  // or stands its baseline on one (TWK Burns cap height .72em).
+  const G = 32, W = 28 * G, lineH = 5 * G, TH = 3 * G, S = 3, CAP = 0.72;
+  const FL = 2 * G, FR = W - 2 * G; // the frame
+  const CL = 3 * G, CR = W - 3 * G; // title and subtitle, one cell inside it
+  const IL = 4 * G; // items, one cell further in for the vertical dimension line
   const name = [ship.first, ship.last].filter(Boolean).join(" ");
   const place = [ship.city, ship.region].filter(Boolean).join(", ");
-  const specs = name || place ? 5 : 4;
-  // header 12 cells, items 5 cells each, spec rows 2 cells each, the thank-you lines and a bottom margin 6 cells
-  const H = 12 * G + rows.length * lineH + specs * 2 * G + 6 * G;
+  const now = new Date();
+  const no = `RTR-RCT-${now.getFullYear() % 100}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const specs: [string, string][] = [
+    ["RECEIPT", no],
+    ["DATE", now.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })],
+    ["OBJECTS", pad(rows.length)],
+    ["ITEMS", pad(rows.reduce((n, r) => n + r.qty, 0))],
+    ["DELIVERY", DELIVERY.find((d) => d.id === delivery)?.label ?? "Standard"],
+    ...(name || place ? ([["SHIP TO", [name, place].filter(Boolean).join(" / ")]] as [string, string][]) : []),
+    ["PAID", "NOTHING"],
+  ];
+
+  // the subtitle under the title: the thank-you line in blue, then the offer with its code in blue, wrapped to the content width
+  const sub = 22;
+  const measure = document.createElement("canvas").getContext("2d")!;
+  measure.font = F(35, sub);
+  const words: { w: string; blue: boolean }[][] = [
+    "We hope you enjoy your idioms!".toUpperCase().split(" ").map((w) => ({ w, blue: true })),
+    "As our thank you, please enjoy 15% off your next order with us:".toUpperCase().split(" ").map((w) => ({ w, blue: false })).concat({ w: "XJWELV34", blue: true }),
+  ];
+  const subLines: { w: string; blue: boolean }[][] = [];
+  for (const para of words) {
+    let line: typeof para = [];
+    for (const word of para) {
+      const t = [...line, word].map((p) => p.w).join(" ");
+      if (line.length && measure.measureText(t).width > CR - CL) { subLines.push(line); line = [word]; }
+      else line.push(word);
+    }
+    subLines.push(line);
+  }
+
+  // rows of cells: 2 margin, title 3 (cap hangs from line 3, stands on 5), subtitle one line each,
+  // a clear line, column heads, the items at 5 cells each, the horizontal dimension (2), a clear line,
+  // the spec block at 2 cells a row, and 2 below the frame
+  const itemsTop = (6 + subLines.length + 2) * G;
+  const itemsEnd = itemsTop + rows.length * lineH;
+  const tableTop = itemsEnd + 3 * G;
+  const FB = tableTop + specs.length * 2 * G; // frame bottom
+  const H = FB + 2 * G;
+
   const c = document.createElement("canvas");
   c.width = W * S;
   c.height = H * S;
   const x = c.getContext("2d")!;
   x.scale(S, S);
   x.imageSmoothingQuality = "high";
-  x.fillStyle = paper;
+  x.fillStyle = "#ffffff";
   x.fillRect(0, 0, W, H);
-  // tag grid
+  // the tag grid, inside the frame
   x.strokeStyle = "rgba(51,51,51,.09)";
   x.lineWidth = 0.6;
-  for (let i = 0; i <= W; i += G) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
-  for (let j = 0; j <= H; j += G) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
+  for (let i = FL; i <= FR; i += G) { x.beginPath(); x.moveTo(i, 2 * G); x.lineTo(i, FB); x.stroke(); }
+  for (let j = 2 * G; j <= FB; j += G) { x.beginPath(); x.moveTo(FL, j); x.lineTo(FR, j); x.stroke(); }
 
-  const rule = (y: number, w = 1) => { x.fillStyle = ink; x.fillRect(M, y, W - 2 * M, w); };
-  // `at` is the left edge for left-aligned text and the right edge for right-aligned text
-  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, at = align === "right" ? W - M : M) => {
+  const hline = (y: number, x0: number, x1: number, w = 1) => { x.fillStyle = ink; x.fillRect(x0, y, x1 - x0, w); };
+  const vline = (xx: number, y0: number, y1: number, w = 1) => { x.fillStyle = ink; x.fillRect(xx, y0, w, y1 - y0); };
+  // `at` is the left edge for left-aligned text, the right edge for right-aligned, the middle for centred
+  const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, at = align === "right" ? CR : CL) => {
     x.font = F(w, px);
     x.fillStyle = col;
     x.textAlign = align;
     x.fillText(s.toUpperCase(), at, y); // every line on the receipt is set in capitals
+  };
+  // the largest size up to `px` at which the line fits in `max`
+  const fit = (s: string, px: number, w: number, max: number) => {
+    let p = px;
+    x.font = F(w, p);
+    while (p > 8 && x.measureText(s.toUpperCase()).width > max) { p -= 1; x.font = F(w, p); }
+    return p;
   };
   const load = async (src: string) => {
     const img = new Image();
@@ -84,6 +136,46 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     await img.decode().catch(() => {});
     return img.naturalWidth ? img : null;
   };
+
+  // frame: the top and bottom rules run a cell past the sides, as on the tags
+  hline(2 * G, G, W - G);
+  hline(FB, G, W - G);
+  vline(FL, 2 * G, FB);
+  vline(FR, 2 * G, FB + 1);
+  // R / T / R down both margins, one letter to each third of the frame, ticks between them
+  {
+    const len = (FB - 2 * G) / G;
+    const a = 2 * G + Math.round(len / 3) * G, b = 2 * G + Math.round((2 * len) / 3) * G;
+    [a, b].forEach((y) => { hline(y, G, FL); hline(y, FR, W - G); });
+    const lp = 56;
+    [[2 * G, a, "R"], [a, b, "T"], [b, FB, "R"]].forEach(([y0, y1, l]) => {
+      const mid = ((y0 as number) + (y1 as number)) / 2 + (CAP * lp) / 2;
+      text(l as string, lp, mid, 170, "center", ink, G);
+      text(l as string, lp, mid, 170, "center", ink, W - G);
+    });
+  }
+  // the punched hole, cut through the paper over the top rule
+  x.save();
+  x.globalCompositeOperation = "destination-out";
+  x.beginPath(); x.arc(W / 2, 1.5 * G, G, 0, Math.PI * 2); x.fill();
+  x.restore();
+  x.strokeStyle = "rgba(51,51,51,.35)";
+  x.lineWidth = 0.6;
+  x.beginPath(); x.arc(W / 2, 1.5 * G, G - 0.3, 0, Math.PI * 2); x.stroke();
+
+  // title: two cells of cap height, hanging from line 3 and standing on line 5; the subtitle stands one line each below
+  text("THANK YOU", (2 * G) / CAP, 5 * G, 170);
+  subLines.forEach((line, i) => {
+    let at = CL;
+    const y = (6 + i) * G;
+    line.forEach((p, k) => {
+      const s = (k ? " " : "") + p.w;
+      text(s, sub, y, 35, "left", p.blue ? blue : ink, at);
+      x.font = F(35, sub);
+      at += x.measureText(s).width;
+    });
+  });
+
   // each product's picture, on its tag colour and grid as in the shop
   const thumbs = await Promise.all(rows.map((r) => load(`/thumbs/${r.item.id}.webp`)));
   const TAG: Record<string, [string, string]> = { BED: ["--c-ink", "--c-paper"], LIV: ["--c-blue", "--c-paper"], ENT: ["--c-sky", "--c-paper"], OBJ: ["--c-grey", "--c-ink"], KIT: ["--c-paper", "--c-blue"] };
@@ -103,7 +195,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     if (img) x.drawImage(img, tx + TH * 0.06, ty + TH * 0.06, TH * 0.88, TH * 0.88);
   };
 
-  // a QR code per item, linking back to its product tab: ink modules on a paper square, 3 cells like the picture.
+  // a QR code per item, linking back to its product tab: ink modules on a white square, 3 cells like the picture.
   // Modules snap to whole device pixels at the 3x export so they stay crisp and scannable.
   // Always the live site, wherever the receipt is made, so the codes match the printed ones in qr-codes/.
   const qr = (id: string, qx: number, qy: number) => {
@@ -111,7 +203,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     const n = code.modules.size, quiet = 2;
     const cell = Math.floor((TH * S) / (n + 2 * quiet)) / S;
     const off = (TH - cell * n) / 2;
-    x.fillStyle = paper;
+    x.fillStyle = "#ffffff";
     x.fillRect(qx, qy, TH, TH);
     x.strokeStyle = ink;
     x.lineWidth = 1;
@@ -122,8 +214,65 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
         if (code.modules.get(r, k)) x.fillRect(qx + off + k * cell, qy + off + r * cell, cell, cell);
   };
 
-  // logo: the site header's logo (R mark and wordmark), rasterised large so it stays crisp at 3x;
-  // four cells tall, hanging from the first line and standing on the fifth, the line the date stands on
+  // a dimension line from (x0,y0) to (x1,y1) with the tags' slashed ends and short extension lines
+  const dim = (x0: number, y0: number, x1: number, y1: number) => {
+    x.strokeStyle = ink;
+    x.lineWidth = 0.75;
+    const vert = x0 === x1, e = G / 3, t = G / 5;
+    x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
+    [[x0, y0], [x1, y1]].forEach(([px, py]) => {
+      x.beginPath();
+      if (vert) { x.moveTo(px - e, py); x.lineTo(px + e, py); } else { x.moveTo(px, py - e); x.lineTo(px, py + e); }
+      x.moveTo(px - t, py + t); x.lineTo(px + t, py - t);
+      x.stroke();
+    });
+  };
+
+  // items: column heads stand on the line above the first item, then 5-cell rows with a 3-cell picture one cell in.
+  // The QR column is the last 3 cells; quantity right-aligns one cell to its left.
+  const qrX = CR - TH, qtyR = qrX - G;
+  text("ITEM", 12, itemsTop - G, 90, "left", ink, IL);
+  text("QTY", 12, itemsTop - G, 90, "right", ink, qtyR);
+  text("SCAN", 12, itemsTop - G, 90, "right");
+  rows.forEach(({ item, qty }, i) => {
+    const y = itemsTop + i * lineH;
+    hline(y, IL, CR);
+    thumb(thumbs[i], item.no, IL, y + G);
+    const tx = IL + TH + G;
+    const np = fit(item.label, 26, 150, qtyR - 2 * G - tx);
+    text(item.label, np, y + G + CAP * np, 150, "left", ink, tx); // hangs from the picture's top line
+    text(item.kind, 17, y + 3 * G, 35, "left", ink, tx);
+    text(item.no, 13, y + 4 * G, 70, "left", blue, tx); // stands on the picture's bottom line
+    text(pad(qty), 40, y + G + CAP * 40, 25, "right", ink, qtyR);
+    qr(item.id, qrX, y + G);
+  });
+  hline(itemsEnd, IL, CR);
+  // dimension lines, as on the tags: objects down the left of the list, items under it
+  if (rows.length) {
+    dim(CL, itemsTop, CL, itemsEnd);
+    x.save();
+    x.translate(CL - G / 2 + (CAP * 12) / 2, (itemsTop + itemsEnd) / 2);
+    x.rotate(-Math.PI / 2);
+    text(`${pad(rows.length)} OBJECTS`, 12, 0, 55, "center", ink, 0);
+    x.restore();
+    dim(IL, itemsEnd + G, CR, itemsEnd + G);
+    text(`${specs[3][1]} ITEMS`, 12, itemsEnd + 2 * G, 55, "center", ink, (IL + CR) / 2);
+  }
+
+  // spec block: 2-cell rows across the left 15 cells, labels hang from each row's top line, values stand on its bottom line;
+  // the BRAND cell beside it takes the rest of the frame, the logo standing on the frame's bottom line
+  const BX = FL + 15 * G;
+  hline(tableTop, FL, FR);
+  vline(BX, tableTop, FB);
+  specs.forEach(([k, v], i) => {
+    const y = tableTop + i * 2 * G;
+    if (i) hline(y, FL, BX);
+    text(k, 12, y + CAP * 12 + 5, 70, "left", ink, FL + 6);
+    const vp = fit(v, 30, 30, BX - FL - 2 * G);
+    text(v, vp, y + 2 * G - 6, 30, "right", ink, BX - 8);
+  });
+  text("BRAND", 12, tableTop + CAP * 12 + 5, 70, "left", ink, BX + 6);
+  // logo: the site header's logo (R mark and wordmark), rasterised large so it stays crisp at 3x
   // (rendered from the Logo component itself, since the header is not on the page during checkout)
   {
     const markup = renderToStaticMarkup(<Logo />);
@@ -132,63 +281,11 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
       .replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="${Math.round((2400 * vb[3]) / vb[2])}"`)
       .replace(/currentColor/g, ink);
     const logo = await load("data:image/svg+xml;charset=utf-8," + encodeURIComponent(src));
-    if (logo) { const h = 4 * G; x.drawImage(logo, M, G, (logo.naturalWidth / logo.naturalHeight) * h, h); }
+    if (logo) {
+      const lw = FR - BX - 2 * G, lh = (logo.naturalHeight / logo.naturalWidth) * lw;
+      x.drawImage(logo, BX + G, FB - G - lh, lw, lh);
+    }
   }
-  const now = new Date();
-  const no = `RTR-RCT-${now.getFullYear() % 100}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-  // one line each, standing on the logo's three rows
-  text("RECEIPT", 13, 3 * G, 90, "right");
-  text(no, 13, 4 * G, 55, "right");
-  text(now.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }).toUpperCase(), 13, 5 * G, 55, "right");
-
-  let y = 6 * G;
-  rule(y, 2);
-  text("RECEIPT", 96, y + 3 * G, 30);
-  y += 4 * G;
-  rule(y, 2);
-
-  // items: column heads on the next line, then 5-cell rows with a 3-cell picture one cell in.
-  // The QR column is the last 3 cells; quantity right-aligns one cell to its left.
-  const qrX = W - M - TH, qtyR = qrX - G;
-  y += G;
-  text("ITEM", 12, y, 90);
-  text("QTY", 12, y, 90, "right", ink, qtyR);
-  text("SCAN", 12, y, 90, "right");
-  y += G;
-  rows.forEach(({ item, qty }, i) => {
-    rule(y);
-    thumb(thumbs[i], item.no, M, y + G);
-    const tx = M + TH + G;
-    text(item.label.toUpperCase(), 30, y + 2 * G, 40, "left", ink, tx);
-    text(item.kind, 17, y + 3 * G, 45, "left", ink, tx);
-    text(item.no, 13, y + 4 * G, 70, "left", blue, tx);
-    text(pad(qty), 30, y + 2 * G, 40, "right", ink, qtyR);
-    qr(item.id, qrX, y + G);
-    y += lineH;
-  });
-  rule(y, 2);
-
-  // totals, as 2-cell spec rows: label and value stand on the middle line
-  const spec = (k: string, v: string) => {
-    text(k, 12, y + G, 90);
-    text(v, 22, y + G, 35, "right");
-    y += 2 * G;
-    rule(y);
-  };
-  spec("OBJECTS", pad(rows.length));
-  spec("ITEMS", pad(rows.reduce((n, r) => n + r.qty, 0)));
-  spec("DELIVERY", (DELIVERY.find((d) => d.id === delivery)?.label ?? "Standard").toUpperCase());
-  if (name || place) spec("SHIP TO", [name, place].filter(Boolean).join(" / ").toUpperCase());
-  spec("PAID", "NOTHING");
-
-  // thank-you: two large lines, then the offer with its code in blue, each standing on a line
-  y += 2 * G;
-  text("THANK YOU", 26, y, 40);
-  text("We hope you enjoy your idioms!", 26, y + G, 40, "left", blue);
-  const offer = "As our thank you, please enjoy 15% off your next order with us: ";
-  text(offer, 13, y + 2 * G, 55);
-  x.font = F(55, 13);
-  text("XJWELV34", 13, y + 2 * G, 90, "left", blue, M + x.measureText(offer.toUpperCase()).width);
 
   return { url: c.toDataURL("image/png"), file: `read-the-room-receipt-${no.slice(8)}.png` };
 }
