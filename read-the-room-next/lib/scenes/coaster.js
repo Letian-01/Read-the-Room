@@ -133,7 +133,9 @@ const bbx = billGeo.boundingBox; billGeo.translate(-(bbx.min.x+bbx.max.x)/2, -bb
 billGeo.computeVertexNormals();
 // up to three folded $20s clipped in the top; the first is the one the coaster ships with
 const BILL_AT = [[.02, -.12, .1], [.17, -.04, -.12], [-.13, -.2, .26]];   // [z, tilt x, lean z] for bill 1, 2, 3
-const bills = BILL_AT.map(([z, rx, rz], i)=>{ const b = part(billGeo, 'bill', SOLID2); b.name = 'TwentyBill' + (i+1);
+// part() maps the atlas onto the geometry in place, so map it once and share the mapped geometry
+const bill0 = part(billGeo, 'bill', SOLID2);
+const bills = BILL_AT.map(([z, rx, rz], i)=>{ const b = i ? new T.Mesh(bill0.geometry, SOLID2) : bill0; b.name = 'TwentyBill' + (i+1);
   b.position.set(0, 4.55, z); b.rotation.set(rx, i*.05, rz); b.visible = i === 0; meter.add(b); return b; });
 meter.scale.setScalar(1.18);
 
