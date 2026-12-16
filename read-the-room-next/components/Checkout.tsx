@@ -48,7 +48,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const blue = css.getPropertyValue("--c-blue").trim() || "#3a69a3";
   const F = (w: number, px: number) => `${w} ${px}px 'TWK Burns', Helvetica, Arial, sans-serif`;
 
-  // Composed like the v3 product tags, on white: a punched hole, a frame whose top and bottom rules run past it,
+  // Composed like the v3 product tags, on white: a frame whose top and bottom rules run past it,
   // R / T / R down both margins, a bold title with a light line under it, the items as the "drawing" with
   // dimension lines, and a spec block (labels top-left, values right) beside a BRAND cell holding the logo.
   // Laid out on a 32px grid (28 cells wide, the same cell as the cart and checkout panels) and drawn at 3x,
@@ -154,15 +154,6 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
       text(l as string, lp, mid, 170, "center", ink, W - G);
     });
   }
-  // the punched hole, cut through the paper over the top rule
-  x.save();
-  x.globalCompositeOperation = "destination-out";
-  x.beginPath(); x.arc(W / 2, 1.5 * G, G, 0, Math.PI * 2); x.fill();
-  x.restore();
-  x.strokeStyle = "rgba(51,51,51,.35)";
-  x.lineWidth = 0.6;
-  x.beginPath(); x.arc(W / 2, 1.5 * G, G - 0.3, 0, Math.PI * 2); x.stroke();
-
   // title: two cells of cap height, hanging from line 3 and standing on line 5; the subtitle stands one line each below
   text("THANK YOU", (2 * G) / CAP, 5 * G, 170);
   subLines.forEach((line, i) => {
