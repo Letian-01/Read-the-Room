@@ -145,7 +145,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     const len = (FB - 2 * G) / G;
     const a = 2 * G + Math.round(len / 3) * G, b = 2 * G + Math.round((2 * len) / 3) * G;
     [a, b].forEach((y) => { hline(y, G, FL, 1, blue); hline(y, FR, W - G, 1, blue); });
-    const lp = 56;
+    const lp = 72;
     [[2 * G, a, "R"], [a, b, "T"], [b, FB, "R"]].forEach(([y0, y1, l]) => {
       const mid = ((y0 as number) + (y1 as number)) / 2 + (CAP * lp) / 2;
       text(l as string, lp, mid, 170, "center", blue, G);
