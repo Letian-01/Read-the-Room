@@ -237,7 +237,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   });
   text("BRAND", 12, tableTop + CAP * 12 + 5, 70, "left", ink, BX + 6);
   // logo: the site's R mark alone (the wordmark left out), as the tags carry it in their BRAND cell,
-  // rasterised large so it stays crisp at 3x and standing one cell above the frame's bottom line.
+  // rasterised large so it stays crisp at 3x and centred in the cell.
   // Rendered from the Logo component itself, keeping only its first group (the R) and the R's own bounds.
   {
     const markup = renderToStaticMarkup(<Logo />);
@@ -251,7 +251,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     if (logo) {
       const lh = Math.min(FB - tableTop - 3 * G, ((FR - BX - 2 * G) * vb[3]) / vb[2]);
       const lw = (lh * vb[2]) / vb[3];
-      x.drawImage(logo, BX + G, FB - G - lh, lw, lh);
+      x.drawImage(logo, (BX + FR - lw) / 2, (tableTop + FB - lh) / 2, lw, lh); // always centred in the cell
     }
   }
 
