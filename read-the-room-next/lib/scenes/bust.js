@@ -12,9 +12,7 @@ const BACK = [[450,78],[540,96],[610,140],[660,210],[680,290],[672,370],[650,440
 // half-width across the shoulders at each height: the pillow's neck, then wider shoulders that run on down the torso
 const WIDTH = [[78,0],[86,70],[100,120],[130,165],[180,195],[260,212],[360,212],[440,200],[500,180],[545,150],[575,118],
   [640,112],[700,124],[740,180],[780,300],[830,410],[886,455],[960,470],[1120,470]];
-// the torso runs on straight below the last traced row (1120) to a rounded base, so the chest is deep enough for
-// things worn round the neck to hang on
-export const BUST_BOTTOM = 1320, BUST_END = 60, BUST_S = .0108;
+export const BUST_BOTTOM = 1120, BUST_END = 60, BUST_S = .0108;
 
 // a smooth curve through the traced points (cubic, with each point's slope taken across its neighbours), so the
 // surface has no creases where one straight piece of the tracing meets the next

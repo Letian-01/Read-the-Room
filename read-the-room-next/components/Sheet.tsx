@@ -23,8 +23,8 @@ export function Spec({ rows }: { rows: [string, string][] }) {
   );
 }
 
-// Crop marks, dimension lines and a title block drawn over the viewer.
-export function Frame({ fig, name }: { fig: string; name: string }) {
+// Crop marks and dimension lines drawn over the viewer; the top line carries the product no.
+export function Frame({ no }: { no: string }) {
   return (
     <div className="frame" aria-hidden="true">
       <i className="cm tl" />
@@ -32,25 +32,11 @@ export function Frame({ fig, name }: { fig: string; name: string }) {
       <i className="cm bl" />
       <i className="cm br" />
       <div className="dim dx">
-        <span>Fig. {fig}</span>
+        <span>{no}</span>
       </div>
       <div className="dim dy">
         <span>Live model</span>
       </div>
-      <dl className="tblock">
-        <div>
-          <dt>Object</dt>
-          <dd>{name}</dd>
-        </div>
-        <div>
-          <dt>Drawing</dt>
-          <dd>Fig. {fig}</dd>
-        </div>
-        <div>
-          <dt>Render</dt>
-          <dd>WebGL</dd>
-        </div>
-      </dl>
     </div>
   );
 }

@@ -200,7 +200,7 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
 function draw(){ renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(null); renderer.render(pScene,pCam); }
 const ro = new ResizeObserver(size); ro.observe(view);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (reduce){ spin = false; document.getElementById('coaster-spin').setAttribute('aria-pressed','false'); }
+if (reduce){ spin = false; document.getElementById('coaster-spin')?.setAttribute('aria-pressed','false'); }
 ctr.autoRotate = spin;
 
 function loop(now){
@@ -209,7 +209,7 @@ function loop(now){
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
   stepCoins(now); ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
 }
-document.getElementById('coaster-load').remove(); size(); requestAnimationFrame(loop);
+document.getElementById('coaster-load')?.remove(); size(); requestAnimationFrame(loop);
 
 // ---------- click the meter to insert a coin ----------
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let downAt = null;
@@ -226,7 +226,7 @@ ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
 const gb = document.getElementById('coaster-glass');
 gb.addEventListener('click',()=>{ glass.visible = !glass.visible; press(gb, glass.visible); });
 const sb = document.getElementById('coaster-spin');
-sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+sb?.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{

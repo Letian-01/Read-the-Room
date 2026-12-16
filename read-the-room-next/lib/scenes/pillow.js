@@ -276,7 +276,7 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
   cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
 const ro = new ResizeObserver(size); ro.observe(view);
 let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sb = document.getElementById(key + '-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
+const sb = document.getElementById(key + '-spin'); sb?.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
@@ -302,7 +302,7 @@ const press = (el,on)=>el.setAttribute('aria-pressed', on);
 ROOT.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click', ()=>show(b.dataset.m)));
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x,x===b)); go(b.dataset.v); }));
-sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+sb?.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 show('pillow');
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing

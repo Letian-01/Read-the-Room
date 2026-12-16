@@ -13,7 +13,6 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // the Mode Switch scene sets data-theme on <html> at runtime
     <html lang="en" suppressHydrationWarning>
       <body>
         <Loader />

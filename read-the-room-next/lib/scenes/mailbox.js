@@ -199,7 +199,7 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
   cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
 const ro = new ResizeObserver(size); ro.observe(view);
 let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sb = document.getElementById('mailbox-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
+const sb = document.getElementById('mailbox-spin'); sb?.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 // ---------- lid and flag: eased toward their targets ----------
 let lidGoal = 0, lidT = 0, flagGoal = 0, flagT = 0;
@@ -242,7 +242,7 @@ lidBtn.addEventListener('click', ()=>setLid(!lidGoal));
 flagBtn.addEventListener('click', ()=>setFlag(!flagGoal));
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click', ()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x, x === b)); go(b.dataset.v); }));
-sb.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+sb?.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e=>{ downAt = [e.clientX, e.clientY]; });

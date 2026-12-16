@@ -10,7 +10,8 @@
 @font-face{font-family:'TWK Burns';src:url(/fonts/TWKBurns-VariableUpright.ttf) format('truetype');font-weight:10 210;font-style:normal;font-display:swap}
 
 :root{
-  color-scheme:light dark;
+  /* light only: there is no dark mode, so every light-dark() below resolves to its light value */
+  color-scheme:light;
   /* the only three colours on the page */
   --c-blue:#3a69a3;--c-paper:#f7f7f7;--c-ink:#333333;
   /* added with the product tags: a lighter sky blue and a mid grey */
@@ -32,8 +33,6 @@
   --pad:max(3.2vw,16px);
   --nav:0px;
 }
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
 
 *{box-sizing:border-box;min-width:0}
 html{background:var(--paper)}
@@ -72,6 +71,7 @@ transition:background-color .45s,color .45s}
 .eyebrow span:first-child{font:25 44px/1 var(--sans);letter-spacing:-.04em;color:var(--blue)}
 h1{font:35 clamp(32px,3vw,46px)/1 var(--sans);letter-spacing:-.02em;text-transform:uppercase;margin:0 0 14px}
 header p{margin:0 0 24px;color:var(--ink);font-weight:40;font-size:15px;line-height:1.4;max-width:30ch}
+header p.kind{margin:0 0 14px;font:55 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 
 /* spec table: heavy rule on top, hairline rows, mono values */
 .spec{margin:0 0 28px;border:1px solid var(--rule)}
@@ -101,7 +101,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .tilt input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;margin-top:-11px;background:var(--blue);border:0;border-radius:0}
 .tilt input::-moz-range-thumb{width:14px;height:22px;background:var(--blue);border:0;border-radius:0}
 
-/* ---------- viewer: plotted panel with crop marks, dimension lines, title block ---------- */
+/* ---------- viewer: plotted panel with crop marks and dimension lines ---------- */
 .view{position:relative;height:clamp(480px,calc(100vh - var(--nav) - 48px),900px);background:var(--panel);overflow:hidden;transition:background-color .45s;
   outline:1px solid var(--rule);outline-offset:-1px;
   background-image:radial-gradient(circle,var(--gridline) 1px,transparent 1.2px);background-size:calc(100% / 12) calc(100% / 8);background-position:center}
@@ -132,13 +132,60 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .dy::before{top:0;bottom:0;left:50%;width:1px}
 .dy::after{inset:0;border-width:1px 0}
 .dy span{writing-mode:vertical-rl;transform:rotate(180deg);padding:10px 0}
-/* title block, bottom right, as on an engineering drawing */
-.tblock{position:absolute;right:30px;bottom:30px;margin:0;display:grid;grid-template-columns:repeat(3,auto);border:1px solid currentColor;background:var(--panel);transition:background-color .45s}
-.view.dark .tblock{background:var(--c-ink)}
-.tblock div{padding:6px 12px 7px;border-left:1px solid currentColor}
-.tblock div:first-child{border-left:0}
-.tblock dt{font:130 9px var(--sans);letter-spacing:.04em;text-transform:uppercase}
-.tblock dd{margin:4px 0 0;font:25 17px/1.1 var(--sans);text-transform:uppercase;text-align:right;white-space:nowrap}
+/* ---------- what's included: a parts list, four figures on one rule, captions under them ---------- */
+.prod > .incl{grid-column:1 / -1}
+.incl{border-top:1px solid var(--rule);padding:22px 0 0;margin-bottom:56px}
+.incl h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 22px;font:35 24px/1.1 var(--sans);letter-spacing:-.01em;text-transform:uppercase}
+.incl h2 span{font:55 11px var(--mono);letter-spacing:.08em}
+.incl ol{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.4fr);margin:0;padding:0;list-style:none;border:1px solid var(--rule)}
+.incl li{display:flex;flex-direction:column;border-left:1px solid var(--rule)}
+.incl li:first-child{border-left:0}
+.incl figure{height:clamp(260px,26vw,380px);margin:0;padding:24px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.incl figure > img,.incl figure > svg{max-width:100%;max-height:100%;display:block}
+.incl figure > svg{width:100%}
+.incl .incl-box{position:relative;width:calc(100% + 48px);height:calc(100% + 48px);margin:-24px;cursor:grab}
+.incl .incl-box canvas{display:block;width:100%;height:100%}
+.incl .incl-pair{display:flex;gap:8px;width:100%;height:100%;align-items:center;justify-content:center}
+/* the small tags are sized from the figure's height */
+/* the small tag SVGs are cropped to the tag card itself (99 x 198), so the hairline sits on its edge */
+.incl .incl-pair img{flex:none;aspect-ratio:1/2;height:auto;width:min(calc(50% - 4px),calc((clamp(260px,26vw,380px) - 48px) * .8 / 2))}
+.incl p{display:grid;grid-template-columns:32px 1fr;margin:0;padding:10px 12px 12px;border-top:1px solid var(--rule);font-size:15px;line-height:1.3;text-transform:uppercase}
+.incl p b{font:55 11px/1.8 var(--mono);font-weight:55}
+.incl p span{grid-column:2;font:55 11px/1.6 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.incl li{padding:0}
+.incl-open{display:flex;flex-direction:column;flex:1;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:zoom-in}
+.incl-open:hover figure{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.incl-open:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+/* the list's box is a turntable only: it takes no pointer, so the click opens the pop-up */
+.incl .incl-box{pointer-events:none}
+
+/* ---------- what's included: detail pop-up ---------- */
+.incl-pop{position:fixed;inset:0;z-index:60}
+.incl-scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--c-ink) 45%,transparent)}
+.incl-sheet{position:absolute;inset:0;margin:auto;display:flex;flex-direction:column;width:min(1240px,calc(100% - 2 * max(3.2vw,16px)));height:min(860px,calc(100% - 2 * max(3.2vw,16px)));background:var(--paper);color:var(--ink);border:1px solid var(--rule)}
+.incl-sheet header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--rule)}
+.incl-sheet header p{display:grid;grid-template-columns:32px 1fr;margin:0;padding:12px 14px;font-size:15px;line-height:1.3;text-transform:uppercase}
+.incl-sheet header p b{font:55 11px/1.8 var(--mono)}
+.incl-sheet header p span{grid-column:2;font:55 11px/1.6 var(--mono);letter-spacing:.06em}
+.incl-sheet header button{align-self:stretch;min-width:96px;padding:0 18px;border:0;border-left:1px solid var(--rule);border-radius:0;background:none;color:inherit;font:55 13px var(--sans);text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
+.incl-sheet header button:hover{background:var(--ink);color:var(--paper)}
+.incl-sheet figure{flex:1;min-height:0;margin:0;padding:clamp(20px,4vw,48px);display:flex;align-items:center;justify-content:center}
+.incl-sheet figure > img,.incl-sheet figure > svg{max-width:100%;max-height:100%;display:block}
+.incl-sheet figure > svg{width:min(100%,900px);height:100%}
+.incl-sheet .incl-pair{display:flex;gap:16px;height:100%;width:100%;align-items:center;justify-content:center}
+.incl-sheet .incl-pair img{height:100%;max-width:calc(50% - 8px);object-fit:contain}
+.incl-sheet figure.is-box{padding:0}
+.incl-sheet .incl-box{position:relative;width:100%;height:100%;cursor:grab}
+.incl-sheet .incl-box:active{cursor:grabbing}
+.incl-sheet .incl-box canvas{display:block;width:100%;height:100%}
+.incl-sheet .hint{position:absolute;left:20px;right:auto;bottom:16px;transform:none;font:55 10.5px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);pointer-events:none}
+
+@media (max-width:960px){
+  .incl ol{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .incl li:first-child{grid-column:1 / -1}
+  .incl li:nth-child(2),.incl li:nth-child(4){border-left:0}
+  .incl li:nth-child(n+2){border-top:1px solid var(--rule)}
+}
 
 /* ---------- blind texts: blueprint band and paper panel, numbered rows ---------- */
 .texts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--rule);margin-bottom:56px}
@@ -165,8 +212,8 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .shop{max-width:1560px;margin:0 auto;padding:0 var(--pad) 64px}
 .shop-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 40px;padding:48px 0 28px}
 .shop-logo{margin:0;line-height:0}
-.theme-toggle,.theme-toggle:hover,.theme-toggle[aria-pressed]{display:block;min-height:0;padding:0;margin:0;border:0;background:none;color:var(--ink);cursor:pointer}
-.theme-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:6px}
+.home-link{display:block;color:var(--ink)}
+.home-link:focus-visible{outline:2px solid var(--blue);outline-offset:6px}
 .shop-logo svg{display:block;height:calc(clamp(64px,9vw,136px) * .72);width:auto}
 .shop-head h1:not(.shop-logo){font:120 clamp(64px,9vw,136px)/.86 var(--sans);letter-spacing:-.045em;text-transform:uppercase;margin:0}
 .shop-head p{margin:0;max-width:36ch;font-weight:40;font-size:15px;line-height:1.4}
@@ -210,14 +257,12 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
   .tabs a::after{left:0;right:14px;bottom:4px}
   .tabs .sheet{display:none}
   .prod{grid-template-columns:minmax(0,1fr)}
-  .prod > header,.prod > .stage,.prod > .ctrl,.prod > .texts{grid-column:1;grid-row:auto}
+  .prod > header,.prod > .stage,.prod > .ctrl,.prod > .texts,.prod > .incl{grid-column:1;grid-row:auto}
   .prod > header,.prod > .ctrl{padding-right:0}
   .prod > .stage{border-left:0;padding:0 0 20px}
   .view{height:min(105vw,580px)}
   .texts{grid-template-columns:minmax(0,1fr)}
   .side:not(.a){border-left:0}
-  .tblock{right:22px;bottom:22px}
-  .tblock div:nth-child(3){display:none}
   .hint{display:none}
 }
 @media (max-width:600px){
@@ -251,7 +296,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .card{background-color:var(--tag);color:var(--tag-fg);transition:background-color .45s;
   background-image:linear-gradient(var(--tag-line) 1px,transparent 1px),linear-gradient(90deg,var(--tag-line) 1px,transparent 1px);
   background-size:12.5cqi 12.5cqi;background-position:-1px -1px}
-.card-img,:root[data-theme] .card-img{background-image:none}
+.card-img{background-image:none}
 .card-foot{order:-1;margin:0 0 4px;padding:0 0 12px;border:0;border-bottom:1px solid var(--tag-rule)}
 .card-foot strong{font:40 clamp(22px,1.9vw,30px)/.98 var(--sans);letter-spacing:-.015em}
 .card-foot small{margin-top:6px;font:40 14px/1.3 var(--sans)}
@@ -266,9 +311,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
   background-size:6.25cqi 6.25cqi;background-position:-1px -1px}
 .view .frame,.view .hint,.view .load{color:var(--tag-fg)}
 .view .dim{color:var(--tag-fg)}
-.view .dim span,.view .tblock,.view.dark .dim span,.view.dark .tblock{background:var(--tag)}
-.view .tblock{border-color:var(--tag-rule)}
-.view .tblock div{border-color:var(--tag-rule)}
+.view .dim span,.view.dark .dim span{background:var(--tag)}
 
 /* ---------- cart: shop-bar button, Add to cart on product pages, overlay drawn like a product tag ---------- */
 .cart-btn{display:inline-flex;align-items:center;gap:10px;min-height:0;margin:0;padding:5px 10px 5px 12px;border:1px solid var(--rule);font:90 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
@@ -276,7 +319,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 .cart-btn:hover{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
 
 .prod > .buy{grid-column:1;order:1;align-self:end;padding:20px 32px 28px 0}
-.prod > .texts{order:2}
+.prod > .texts,.prod > .incl{order:2}
 .buy-add{display:block;width:100%;min-height:58px;margin:0;background:var(--blue);border-color:var(--blue);color:var(--on-blue);font:40 21px var(--sans);letter-spacing:.01em;text-transform:uppercase}
 .buy-add:hover,.buy-add[aria-pressed=true]:hover{color:var(--on-blue);box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 4px var(--on-blue)}
 .buy-view{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:38px;margin:-1px 0 0;padding:0 12px;font:90 11px var(--sans);letter-spacing:.08em;text-transform:uppercase}
@@ -468,25 +511,10 @@ html[data-floor] #p-shop{overflow-x:clip}
 /* dimension lines run along that first line, ticks on the second */
 .dx{left:calc(2 * var(--u) - 1px);right:calc(2 * var(--u));top:calc(var(--u) - 7px)}
 .dy{top:calc(2 * var(--u) - 1px);bottom:calc(2 * var(--u));left:calc(var(--u) - 7px)}
-/* title block: 8 + 3 + 3 cells wide, 2 cells tall, two cells in from the corner */
-.tblock{right:calc(2 * var(--u));bottom:calc(2 * var(--u));box-sizing:border-box;height:calc(2 * var(--u) + 1px);
-  grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u)) calc(3 * var(--u))}
-.tblock div{box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
-.tblock dd{overflow:hidden;text-overflow:ellipsis}
-/* on a narrow stage the title block drops its third cell and tightens its padding;
-   on the narrowest it moves out to the crop-mark corner so it still clears the vertical dimension line */
-@container (max-width:699px){
-  .frame .tblock{grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u))}
-  .frame .tblock div{padding-left:8px;padding-right:8px}
-  .frame .tblock div:nth-child(3){display:none}
-  .hint{--tb:11}
-}
-@container (max-width:479px){.frame .tblock{right:var(--u);bottom:var(--u)}}
-/* hint stands on the same line as the title block, starting where the dimension line starts, one cell clear of it */
-.hint{left:calc(2 * var(--u));right:calc((var(--tb,14) + 3) * var(--u));bottom:calc(2 * var(--u));line-height:calc(var(--u) / 2);transform:translateY(calc(var(--u) / 4 - .36em))}
+/* hint stands two cells in from the bottom-left corner, starting where the dimension line starts */
+.hint{left:calc(2 * var(--u));right:calc(2 * var(--u));bottom:calc(2 * var(--u));line-height:calc(var(--u) / 2);transform:translateY(calc(var(--u) / 4 - .36em))}
 @media (max-width:960px){
   .view{height:round(down,min(105vw,580px),var(--u))}
-  .tblock{grid-template-columns:calc(8 * var(--u) - 1px) calc(3 * var(--u))}
 }
 
 /* cart, checkout summary and note: a fixed 32px cell */
@@ -562,3 +590,17 @@ body{padding-top:var(--nav)}
 .shop-bar-slot{height:var(--bar-h,45px)}
 .shop{scroll-margin-top:var(--nav);min-height:calc(100vh - var(--nav))}
 .co-side{top:var(--nav)}
+
+/* control rows: label left, buttons flush right on the Add to cart button's right edge */
+.grp{justify-content:flex-end}
+.grp b{flex-basis:auto;margin-right:auto;padding-right:16px}
+.grp > :last-child{margin-right:0}
+
+/* blind page: buttons in the blind tag's colours (RTR-BED-02: ink ground, paper type) instead of the site blue.
+   Filled = Add to cart and the chosen side; hover shows in ink, not blue. */
+#p-blind{--btn:var(--c-ink);--btn-fg:var(--c-paper)}
+#p-blind .buy-add,#p-blind button[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
+#p-blind .buy-add:hover,#p-blind .buy-add[aria-pressed=true]:hover{color:var(--btn-fg);box-shadow:inset 0 0 0 3px var(--btn),inset 0 0 0 4px var(--btn-fg)}
+#p-blind button:not(.buy-add):hover{color:var(--btn);border-color:var(--btn)}
+#p-blind button[aria-pressed=true]:not(.buy-add):hover{color:var(--btn-fg)}
+#p-blind .grp b::before{color:var(--btn)}

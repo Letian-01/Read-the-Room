@@ -5,7 +5,7 @@
 // photo: the buds side by side at the top right, the right lead with its volume remote, the Y splitter
 // at the bottom, and the long main run looping round to a flat-blade plug. Not for listening, only to be worn.
 // Units are inches. The case stands on the table at y = 0, centred on x = z = 0, its front facing +z.
-import { matte } from './lowpoly';
+import { matte, pixelMat } from './lowpoly';
 import { bustGeo, bustPoint, bustDist, BUST_S, BUST_END, BUST_BOTTOM } from './bust';
 
 export function initPods(T) {
@@ -196,14 +196,170 @@ const cradleIn = new T.Group(); cradleIn.position.set(0, -TRAY, -CR_Z); cradle.a
 }
 const CRADLE_UP = 1.62;                      // radians: up and back, leaning just inside the open lid
 
-// ---------- helpers ----------
+// ---------- the earbuds' two poses: standing in the case, and lying on the table ----------
 const Y = new T.Vector3(0, 1, 0);
+const inPose = buds.map((b, k)=>({ p: new T.Vector3(k ? BUD_X : -BUD_X, BUD_Y, 0), q: new T.Quaternion() }));
+// on the table: on its side, nozzle up, the stem running off toward the splitter and dipping to the table
+const tipOf = (pose)=>new T.Vector3(0, -TIP, 0).applyQuaternion(pose.q).add(pose.p);
+const dirOf = (pose)=>new T.Vector3(0, -1, 0).applyQuaternion(pose.q);
 const V3 = (x, y, z)=>new T.Vector3(x, y, z);
-const spaced = (pts, n)=>{ const c = new T.CatmullRomCurve3(pts, false, 'centripetal'); c.arcLengthDivisions = Math.max(200, pts.length*12); return c.getSpacedPoints(n - 1); };
+const spaced = (pts, n)=>new T.CatmullRomCurve3(pts, false, 'centripetal').getSpacedPoints(n - 1);
 const lenOf = (pts)=>{ let l = 0; for (let i = 1; i < pts.length; i++) l += pts[i].distanceTo(pts[i - 1]); return l; };
+
+// ---------- taken out, they're worn: hung round the neck of the person from the pillowcase ----------
+// The bust stands behind and to the right of the case, facing the front (+z). About 120 of its profile pixels to the
+// inch, so the leads just reach round the neck from a splitter at the back and the buds hang on the chest.
+const BUST_K = (1/120)/BUST_S;               // world inches per bust unit
+const bust = new T.Group(); bust.name = 'PodWearer'; model.add(bust);
+const BUST_Y = BUST_END*BUST_S*BUST_K;
+bust.position.set(5, BUST_Y, -2.2); bust.rotation.y = Math.PI/2; bust.scale.setScalar(BUST_K);
+// the pillowcase sleeper's own ink, both sides of the surface drawn, with its shading in fine enough steps to read
+// as one smooth form rather than bands
+const SKIN = pixelMat(T, { color: 0x2a2a2a, cell: .004, lo: .5, hi: 1.1, levels: 96, noise: 0, side: T.DoubleSide, name: 'Silhouette' });
+bust.add(mesh(bustGeo(T), SKIN, 'Silhouette'));
+bust.updateMatrixWorld(true);
+// a point on the wearer (t round the body from the front, y in profile px, `out` px off the skin), in model space
+const ON = (t, y, out = 7)=>new T.Vector3(...bustPoint(t, y, out)).applyMatrix4(bust.matrix);
+const HEAD_TOP = BUST_Y + (BUST_BOTTOM - 78)*BUST_S*BUST_K;   // the crown, in model space
+const BUST_C = bust.position.clone();
+// Nothing passes through the wearer: a point that would be inside (or closer than `gap` inches to the skin) is moved
+// straight out to that distance. The bust's own frame is in profile pixels, so its distance can be read there.
+const _inv = new T.Matrix4(), _l = new T.Vector3();
+function clearOf(p, gap){
+  if (!bust.visible) return p;
+  _l.copy(p).applyMatrix4(_inv);
+  const X = _l.x/BUST_S + 450, Yp = BUST_BOTTOM - _l.y/BUST_S, Z = _l.z/BUST_S;
+  const g = gap/(BUST_S*bust.scale.x), d = bustDist(X, Yp, Z);
+  if (d >= g) return p;
+  const e = 2, gx = bustDist(X + e, Yp, Z) - bustDist(X - e, Yp, Z), gy = bustDist(X, Yp + e, Z) - bustDist(X, Yp - e, Z), gz = bustDist(X, Yp, Z + e) - bustDist(X, Yp, Z - e);
+  const gl = Math.hypot(gx, gy, gz) || 1, push = (g - d)/Math.max(.5, gl/(2*e));
+  _l.set(X + gx/gl*push - 450, BUST_BOTTOM - (Yp + gy/gl*push), Z + gz/gl*push).multiplyScalar(BUST_S);
+  return p.copy(_l).applyMatrix4(bust.matrix);
+}
+// the cable round the neck lies high on the back, stays close in over the shoulders where the neck meets them,
+// and drops in a U onto the chest in front
+const ring = (yb, yf)=>(t)=>yb + (yf - yb)*((1 + Math.cos(t))/2)**2;
+const NECK = ring(698, 800), LOW = ring(712, 870), LOWER = ring(728, 925);
+const LEAD_T = .4, FOOT_Y = 945;              // where each lead leaves the neck and hangs, and its foot
+const S_OUT = ON(Math.PI, 705);               // the splitter, at the back of the neck
+// hanging: head down, the stem running up the chest to the cable, the speaker turned out
+function hanging(t, s){
+  const foot = ON(t, FOOT_Y, 20), up = ON(t, FOOT_Y - 60, 20).sub(foot).normalize();
+  const out = ON(t, FOOT_Y, 40).sub(foot); out.addScaledVector(up, -out.dot(up)).normalize();
+  const ly = up.clone().negate(), lx = out.clone().multiplyScalar(s), lz = new T.Vector3().crossVectors(lx, ly);
+  const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(lx, ly, lz));
+  return { p: foot.clone().addScaledVector(up, -TIP).addScaledVector(out, .17), q };
+}
+const outPose = [hanging(-LEAD_T, 1), hanging(LEAD_T, -1)];
+// each lead from its bud up the chest to the neck, round it and back to the splitter; the right one carries the remote
+const leadOut = outPose.map((pose, k)=>{
+  const sg = k ? 1 : -1, pts = [];
+  const tip = tipOf(pose); pts.push(tip, tip.clone().addScaledVector(dirOf(pose), .1));
+  for (const y of [900, 860, 820]) pts.push(ON(sg*LEAD_T, y, 20));
+  for (let i = 0; i <= 16; i++){ const t = sg*(LEAD_T + (Math.PI - LEAD_T - .12)*i/16); pts.push(ON(t, NECK(t))); }
+  pts.push(S_OUT.clone());
+  return spaced(pts, NL);
+});
+// the remote sits straight down the chest, on the hanging part of the right lead
+const REMOTE_AT = ON(LEAD_T, 872, 20);
+const iR = leadOut[1].reduce((b, p, i)=>p.distanceTo(REMOTE_AT) < leadOut[1][b].distanceTo(REMOTE_AT) ? i : b, 0);
+// the main run: from the splitter down the back and once round the shoulders, half round again lower, and
+// down the front of the chest with the plug hanging at the end like a pendant
+const mainOut = (()=>{ const pts = [S_OUT.clone()];
+  for (let i = 1; i <= 48; i++){ const t = Math.PI - i/48*Math.PI*2; pts.push(ON(t, LOW(t))); }
+  for (let i = 1; i <= 24; i++){ const t = -Math.PI - i/24*Math.PI, k = i/24; pts.push(ON(t, LOW(t) + (LOWER(t) - LOW(t))*k)); }
+  for (const y of [940, 980]) pts.push(ON(0, y, 9));
+  return spaced(pts, NM); })();
+
+// coiled in the well under the cradle: the stems hang down through their cups, the leads drop from them to the
+// splitter on the floor, and the main run is wound in a flat oval round both stems, layer on layer, as long as it
+// is laid out; the remote lies straight across the front on top of the coil, the plug across the back
+const S_IN = V3(-.12, .12, .14);
+const RT_HL = .45, RT_R = .3, RT_P = 4*RT_HL + 2*Math.PI*RT_R;     // the oval: half its straight, its end radius, its length
+function oval(u, y){ u = ((u % RT_P) + RT_P) % RT_P;
+  if (u < 2*RT_HL) return V3(-RT_HL + u, y, RT_R); u -= 2*RT_HL;
+  if (u < Math.PI*RT_R){ const a = u/RT_R; return V3(RT_HL + RT_R*Math.sin(a), y, RT_R*Math.cos(a)); } u -= Math.PI*RT_R;
+  if (u < 2*RT_HL) return V3(RT_HL - u, y, -RT_R); u -= 2*RT_HL;
+  const a = u/RT_R; return V3(-RT_HL - RT_R*Math.sin(a), y, -RT_R*Math.cos(a)); }
+const REM_IN = V3(0, .62, .25), PLUG_IN = V3(.3, .58, -.25);
+const leadIn = inPose.map((pose, k)=>{ const tip = tipOf(pose);
+  if (!k) return spaced([tip, tip.clone().add(V3(0, -.1, 0)), V3(-.4, .14, .08), S_IN.clone()], NL);
+  // the right lead, its point iR at the remote's middle
+  const a = spaced([tip, tip.clone().add(V3(0, -.1, 0)), V3(.66, .38, .2), V3(.55, .62, .25), REM_IN.clone()], iR + 1);
+  const b = spaced([REM_IN.clone(), V3(-.55, .62, .25), V3(-.68, .4, .18), V3(-.4, .14, .14), S_IN.clone()], NL - iR);
+  return [...a, ...b.slice(1)]; });
+const mainIn = (()=>{
+  const L = 16.3, pts = [S_IN.clone(), V3(-.3, .12, .26)]; let l = .2, u = .25;   // L: the cable's own length
+  const turns = (L - 1.4)/RT_P;
+  while (l < L - 1.4){ u += .03; const p = oval(u, .12 + 2.05*CR*(u/RT_P)); l += p.distanceTo(pts[pts.length - 1]); pts.push(p); }
+  // up off the top layer and along the back, the plug's end last
+  const e = pts[pts.length - 1];
+  pts.push(V3(e.x, PLUG_IN.y, e.z), V3(.75, PLUG_IN.y, -.22), PLUG_IN.clone().add(V3(.25, 0, 0)), PLUG_IN.clone());
+  return spaced(pts, NM);
+})();
+
+// ---------- taking them out: every point travels out over the case and down to its place ----------
+// The buds go first, then the leads, the splitter, and the main run behind them, the plug last.
+const LEAD_L = Math.max(lenOf(leadOut[0]), lenOf(leadOut[1])), MAIN_L = lenOf(mainOut), ALL_L = LEAD_L + MAIN_L;
+const RUNS = [
+  { from: leadIn[0], to: leadOut[0], q: leadOut[0].map((_, i)=>i/(NL - 1)*LEAD_L/ALL_L), exit: V3(-BUD_X, H + .5, .1) },
+  { from: leadIn[1], to: leadOut[1], q: leadOut[1].map((_, i)=>i/(NL - 1)*LEAD_L/ALL_L), exit: V3(BUD_X, H + .5, .1) },
+  { from: mainIn, to: mainOut, q: mainOut.map((_, i)=>(LEAD_L + i/(NM - 1)*MAIN_L)/ALL_L), exit: V3(0, H + .5, .1) },
+];
+const SPREAD = 2.6, MOVE = 1.1;
+// before any of that: the buds lift out of their cups and up in front of the case (their leads sliding out of
+// the slots), then the cradle flips up out of the way
+const T_LIFT = .8, T_FLIP = .7, T_GO = T_LIFT + T_FLIP, TOTAL = T_GO + SPREAD + MOVE;
+const HOVER = [V3(-BUD_X - .1, BUD_Y + 1.85, .5), V3(BUD_X + .1, BUD_Y + 1.85, .5)];
 const clamp01 = (k)=>Math.min(1, Math.max(0, k));
 const ease = (k)=>k < .5 ? 2*k*k : 1 - ((-2*k + 2)**2)/2;
-const _a = new T.Vector3(), _b = new T.Vector3(), _d = new T.Vector3(), _n = new T.Vector3();
+const _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3();
+// a cubic from where it sits in the case, up out of the opening, over and down to its place
+function travel(from, to, exit, u, out){
+  if (u <= 0) return out.copy(from);
+  if (u >= 1) return out.copy(to);
+  let p1 = exit; const p2 = _c.copy(exit).lerp(to, .55); p2.y = Math.max(to.y, exit.y*.9);
+  // anything bound for the sides or back of the neck goes straight up out of the case, over the top of the head,
+  // and comes down onto its place from behind, never through the wearer
+  if (to.z < BUST_C.z + .3 && to.y > BUST_Y + 1){
+    p1 = _b.set(exit.x, HEAD_TOP + 2.4, exit.z); p2.set(to.x, HEAD_TOP + 2.4, Math.min(to.z, BUST_C.z) - 1.6); }
+  const k = ease(u), m = 1 - k;
+  return out.copy(from).multiplyScalar(m*m*m).addScaledVector(p1, 3*m*m*k).addScaledVector(p2, 3*m*k*k).addScaledVector(to, k*k*k);
+}
+const uOf = (t, q)=>clamp01((t - T_GO - q*SPREAD)/MOVE);
+
+const tubes = RUNS.map(()=>{ const m = mesh(new T.BufferGeometry(), CABLE, 'PodCable'); model.add(m); return m; });
+const cur = RUNS.map((r)=>r.from.map((p)=>p.clone()));
+const _q = new T.Quaternion(), _p = new T.Vector3(), _d = new T.Vector3();
+function place(t){
+  // the buds
+  // straight up out of the cup first, then forward clear of the cradle
+  const up = ease(clamp01(t/(T_LIFT*.6))), fw = ease(clamp01((t - T_LIFT*.35)/(T_LIFT*.65)));
+  buds.forEach((b, k)=>{ const u = uOf(t, 0);
+    _p.copy(inPose[k].p); _p.y += (HOVER[k].y - _p.y)*up; _p.x += (HOVER[k].x - _p.x)*fw; _p.z += (HOVER[k].z - _p.z)*fw;
+    travel(_p, outPose[k].p, _a.copy(_p).add(V3(0, .3, 0)), u, b.position);
+    b.quaternion.copy(inPose[k].q).slerp(outPose[k].q, ease(u)); });
+  cradle.rotation.x = -CRADLE_UP*ease(clamp01((t - T_LIFT)/T_FLIP));
+  // the wearer grows up from its base while the cradle flips, and shrinks away as it closes
+  const seen = ease(clamp01((t - T_LIFT)/T_FLIP));
+  bust.visible = seen > 0; bust.scale.setScalar(BUST_K*Math.max(.001, seen)); bust.position.y = BUST_Y*seen;
+  bust.updateMatrix(); _inv.copy(bust.matrix).invert();
+  buds.forEach((b)=>clearOf(b.position, .27));
+  // the cable's points; each lead's first two follow its bud's stem
+  RUNS.forEach((r, k)=>{
+    const pts = cur[k];
+    for (let i = 0; i < pts.length; i++) clearOf(travel(r.from[i], r.to[i], r.exit, uOf(t, r.q[i]), pts[i]), CR + .02);
+    if (k < 2){ b2tip(buds[k], pts[0], _d); pts[1].copy(pts[0]).addScaledVector(_d, .1); }
+    const g = new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), pts.length*2, CR, 14, false);
+    tubes[k].geometry.dispose(); tubes[k].geometry = g;
+  });
+  // the splitter on the main run's first point, the plug on its last, each along the cable and flat side down;
+  // the remote on the right lead, raised so it rests on the table
+  const m = cur[2], r = cur[1];
+  splitter.position.copy(m[0]); orient(splitter, _d.subVectors(m[3], m[0]));
+  plug.position.copy(m[m.length - 1]); orient(plug, _d.subVectors(m[m.length - 1], m[m.length - 5]));
+  remote.position.copy(r[iR]); orient(remote, _d.subVectors(r[iR - 4], r[iR + 4])); remote.position.addScaledVector(_z, .066 - CR);
+}
 // turn `obj` so its +y runs along `dir` and its +z is as near straight up as it can be
 const _x = new T.Vector3(), _y = new T.Vector3(), _z = new T.Vector3(), _m = new T.Matrix4();
 function orient(obj, dir){
@@ -211,409 +367,36 @@ function orient(obj, dir){
   if (_z.lengthSq() < 1e-6) _z.set(0, 0, 1).addScaledVector(_y, -_y.z);
   _z.normalize(); _x.crossVectors(_y, _z); obj.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
 }
-
-// ---------- the wearer: the person from the pillowcase, as a smooth mannequin bust ----------
-// It stands behind and to the right of the case, facing the front (+z), about 150 of its profile pixels to the
-// inch: the leads just reach round the neck from a splitter at the back, and the buds hang on the chest.
-// Between uses it waits off to the right, and is wheeled in on its stand when the earphones come out.
-const BUST_K = (1/150)/BUST_S;                // world inches per bust unit: a neck about as big, against the leads, as a person's
-const BUST_AT = V3(5.4, BUST_END*BUST_S*BUST_K, -2.3), BUST_AWAY = 16;
-const bust = new T.Group(); bust.name = 'PodWearer'; model.add(bust);
-bust.position.copy(BUST_AT); bust.rotation.y = Math.PI/2; bust.scale.setScalar(BUST_K);
-const SKIN = new T.MeshStandardMaterial({ color: 0x3a3a3a, roughness: .55, metalness: 0, name: 'Silhouette' });
-bust.add(mesh(bustGeo(T), SKIN, 'Silhouette'));
-bust.updateMatrix();
-const BUST_M = bust.matrix.clone();           // where it stands when worn
-const PX = BUST_S*BUST_K;                     // one profile pixel, in inches
-// a point on the wearer (t round the body from the front, y in profile px, `out` px off the skin), where it stands
-const ON = (t, y, out = 0)=>new T.Vector3(...bustPoint(t, y, out)).applyMatrix4(BUST_M);
-const HEAD_TOP = BUST_AT.y + (BUST_BOTTOM - 78)*PX;
-
-// ---------- the cable as a rope: particles joined by fixed distances ----------
-// Three runs share the splitter: each lead from its bud's stem to the splitter, and the main run from the splitter
-// to the plug. Each bud is a rigid three-particle stick (foot, middle, head), the remote a rigid straight piece of
-// the right lead, the plug a stick off the main run's end. Gravity, air drag, friction and contact with the table,
-// the case and the wearer do the rest.
-const SEG = .08;                              // particle spacing along the cable, inches
-const NP = 900;
-const P = new Float32Array(NP*3), O = new Float32Array(NP*3), RP = new Float32Array(NP*3);   // now, before, at rest
-const IW = new Float32Array(NP), RAD = new Float32Array(NP), WELL_IN = new Uint8Array(NP);
-const PINS = new Array(NP).fill(null);
-let np = 0;
-function add(v, w, r){ const i = np++; P[i*3] = RP[i*3] = O[i*3] = v.x; P[i*3+1] = RP[i*3+1] = O[i*3+1] = v.y; P[i*3+2] = RP[i*3+2] = O[i*3+2] = v.z; IW[i] = w; RAD[i] = r; return i; }
-const CON = [];                                // [i, j, rest length, stiffness]
-const link = (i, j, k = 1)=>{ CON.push([i, j, Math.hypot(RP[i*3] - RP[j*3], RP[i*3+1] - RP[j*3+1], RP[i*3+2] - RP[j*3+2]), k]); };
-const at = (i, out = new T.Vector3())=>out.set(P[i*3], P[i*3+1], P[i*3+2]);
-
-// ---------- at rest in the case: coiled in the well under the cradle ----------
-// The stems hang down through their cups; each lead winds once round the floor of the well to the splitter, the
-// right one up over the coil to the remote lying straight across the front; the main run is wound in a flat oval
-// round both stems, layer on layer, and ends with the plug lying across the back.
-const inPose = buds.map((b, k)=>({ p: V3(k ? BUD_X : -BUD_X, BUD_Y, 0), q: new T.Quaternion() }));
-const S_IN = V3(-.12, .12, .14), REM_IN = V3(0, .8, .25), PLUG_IN = V3(.3, .76, -.25);
-const RT_HL = .45, RT_R = .3, RT_P = 4*RT_HL + 2*Math.PI*RT_R;     // the oval: half its straight, its end radius, its length
-function oval(u, y){ u = ((u % RT_P) + RT_P) % RT_P;
-  if (u < 2*RT_HL) return V3(-RT_HL + u, y, RT_R); u -= 2*RT_HL;
-  if (u < Math.PI*RT_R){ const a = u/RT_R; return V3(RT_HL + RT_R*Math.sin(a), y, RT_R*Math.cos(a)); } u -= Math.PI*RT_R;
-  if (u < 2*RT_HL) return V3(RT_HL - u, y, -RT_R); u -= 2*RT_HL;
-  const a = u/RT_R; return V3(-RT_HL - RT_R*Math.sin(a), y, -RT_R*Math.cos(a)); }
-// a path from `pre`, round the oval at height y from u0 as far as it takes, then on through `post`, `len` long
-function wound(pre, u0, y, post, len){
-  const make = (X)=>{ const w = []; for (let u = 0; u <= X; u += .05) w.push(oval(u0 + u, y)); return [...pre, ...w, ...post]; };
-  let lo = 0, hi = 12;
-  for (let k = 0; k < 30; k++){ const m = (lo + hi)/2; if (lenOf(spaced(make(m), 400)) < len) lo = m; else hi = m; }
-  return make(lo);
-}
-const footIn = (k)=>V3(k ? BUD_X : -BUD_X, BUD_Y - TIP, 0);
-const LEAD_L = 4.4, REMOTE_S = 2.1;           // the leads' length, and how far down the right one the remote's middle is
-const leadInL = wound([footIn(0), footIn(0).add(V3(0, -.1, 0)), V3(-.6, .14, .22)], 0, .12, [S_IN.clone()], LEAD_L);
-const leadInR = [...wound([footIn(1), footIn(1).add(V3(0, -.1, 0)), V3(.62, .24, .2)], 2*RT_HL, .21,
-  [V3(.7, .6, .25), V3(.62, REM_IN.y, .25), REM_IN.clone()], REMOTE_S),
-  ...wound([V3(-.62, REM_IN.y, .25), V3(-.7, .45, .2)], RT_P/2 + 2*RT_HL, .16, [V3(-.4, .14, .14), S_IN.clone()], LEAD_L - REMOTE_S + .62).slice(0)];
-const mainIn = (()=>{
-  const L = 16.3, pts = [S_IN.clone(), V3(-.3, .3, .26)]; let l = .25, u = .25;   // L: the cable's own length
-  while (l < L - 1.4){ u += .03; const p = oval(u, .3 + 2.05*CR*(u/RT_P)); l += p.distanceTo(pts[pts.length - 1]); pts.push(p); }
-  const e = pts[pts.length - 1];
-  pts.push(V3(e.x, PLUG_IN.y, e.z), V3(.75, PLUG_IN.y, -.22), PLUG_IN.clone().add(V3(.25, 0, 0)), PLUG_IN.clone());
-  return pts;
-})();
-const resample = (pts)=>{ const c = new T.CatmullRomCurve3(pts, false, 'centripetal'); c.arcLengthDivisions = pts.length*12;
-  const n = Math.max(2, Math.round(c.getLength()/SEG)); return c.getSpacedPoints(n); };
-
-// the particles
-// inverse weights, in units of one .08" length of cable. Lighter than life for the buds and remote (a real bud weighs
-// as much as a foot of cable): a much heavier particle on the end of light ones is more than the solver can hold
-// taut, and the drape comes out the same, since friction does the holding
-const W_CABLE = 1, W_FOOT = .3, W_MID = .3, W_HEAD = .2, W_REMOTE = .5, W_PLUG = .3, W_SPLIT = .5;
-const S = add(S_IN, W_SPLIT, .06);
-const runs = [], budIx = [];
-[leadInL, leadInR].forEach((path, k)=>{
-  const pts = resample(path), run = [];
-  pts.forEach((p, i)=>{ if (i < pts.length - 1) run.push(add(p, i === 0 ? W_FOOT : W_CABLE, i === 0 ? .07 : CR)); });
-  run.push(S); runs.push(run);
-  // the bud: its foot is the lead's first particle; a middle and a head above it make it a rigid stick
-  const f = run[0], head = inPose[k].p;
-  const m = add(head.clone().add(V3(0, -TIP/2, 0)), W_MID, .1), h = add(head, W_HEAD, .25);
-  link(f, m); link(m, h); link(f, h);
-  CON.push([run[1], m, SEG + TIP/2, .25]);     // the strain relief keeps the cable leaving in line with the stem
-  budIx.push({ f, m, h });
-});
-const mainPts = resample(mainIn), mainRun = [S];
-mainPts.forEach((p, i)=>{ if (i > 0) mainRun.push(add(p, i === mainPts.length - 1 ? W_PLUG : W_CABLE, i === mainPts.length - 1 ? .12 : CR)); });
-runs.push(mainRun);
-// the plug: a stick off the end, along the cable
-const plugEnd = mainRun[mainRun.length - 1];
-const plugDir = at(plugEnd).sub(at(mainRun[mainRun.length - 3])).normalize();
-const plugTip = add(at(plugEnd).addScaledVector(plugDir, .9), W_PLUG, .12);
-link(plugEnd, plugTip); link(mainRun[mainRun.length - 2], plugTip);
-// along each run: the cable's length, and a little stiffness against bending
-for (const run of runs) for (let i = 2; i < run.length; i++) CON.push([run[i - 2], run[i], 2*SEG*.995, .15]);
-// the length itself is solved along each whole run at once (a tridiagonal system per run), so a long cable holding a
-// heavy bud doesn't stretch the way one link at a time would let it
-const chains = runs.map((run)=>{ const m = run.length - 1, f = ()=>new Float32Array(m);
-  return { ix: Int32Array.from(run), L: Float32Array.from(run.slice(1), (j, n)=>Math.hypot(RP[j*3] - RP[run[n]*3], RP[j*3+1] - RP[run[n]*3+1], RP[j*3+2] - RP[run[n]*3+2])),
-    nx: f(), ny: f(), nz: f(), r: f(), a: f(), o: f(), cp: f(), dp: f() }; });
-function solveChain(c){
-  const { ix, L, nx, ny, nz, r, a, o, cp, dp } = c, m = L.length, w = (j)=>PINS[ix[j]] ? 0 : IW[ix[j]];
-  for (let j = 0; j < m; j++){ const p = ix[j]*3, q = ix[j + 1]*3;
-    const dx = P[q] - P[p], dy = P[q+1] - P[p+1], dz = P[q+2] - P[p+2], l = Math.hypot(dx, dy, dz) || 1e-9;
-    nx[j] = dx/l; ny[j] = dy/l; nz[j] = dz/l; r[j] = L[j] - l; a[j] = w(j) + w(j + 1); }
-  for (let j = 0; j < m - 1; j++) o[j] = -w(j + 1)*(nx[j]*nx[j+1] + ny[j]*ny[j+1] + nz[j]*nz[j+1]);
-  for (let j = 0; j < m; j++){ if (!a[j]){ a[j] = 1; r[j] = 0; }
-    const sub = j ? o[j - 1] : 0, den = a[j] - (j ? sub*cp[j - 1] : 0);
-    cp[j] = j < m - 1 ? o[j]/den : 0; dp[j] = (r[j] - (j ? sub*dp[j - 1] : 0))/den; }
-  for (let j = m - 2; j >= 0; j--) dp[j] -= cp[j]*dp[j + 1];
-  for (let j = 0; j < m; j++){ const l = dp[j], p = ix[j]*3, q = ix[j + 1]*3, wp = w(j), wq = w(j + 1);
-    P[q] += wq*l*nx[j]; P[q+1] += wq*l*ny[j]; P[q+2] += wq*l*nz[j];
-    P[p] -= wp*l*nx[j]; P[p+1] -= wp*l*ny[j]; P[p+2] -= wp*l*nz[j]; }
-}
-// the remote: the right lead's particles within its length of the remote's middle, held in a straight line
-const remIx = (()=>{ const r = runs[1]; let l = 0, mid = 0; for (let i = 1; i < r.length; i++){ l += SEG; if (l <= REMOTE_S) mid = i; }
-  const half = Math.round(.58/SEG); return r.slice(Math.max(1, mid - half), mid + half + 1); })();
-remIx.forEach((i)=>{ IW[i] = W_REMOTE; RAD[i] = .1; });
-const rA = remIx[0], rB = remIx[remIx.length - 1];
-remIx.forEach((i)=>{ if (i !== rA) link(rA, i); if (i !== rB) link(rB, i); });
-for (let i = 0; i < np; i++) WELL_IN[i] = 1;
-// tidying the coil leaves alone the buds and the stretch of each lead nearest them until the buds go back in
-const KEEP = new Uint8Array(np);
-for (const k of [0, 1]){ runs[k].slice(0, 25).forEach((i)=>{ KEEP[i] = 1; }); KEEP[budIx[k].m] = KEEP[budIx[k].h] = 1; }
-
-// ---------- contact ----------
-const G = 386;                                  // gravity, inches per second squared
-const MU_S = .55, MU_K = .4;                    // friction: rubbery cable on skin, table, plastic
-const OUT_C = [W/2, D/2, RC], IN_C = [W/2 - WALL, D/2 - WALL, RC - WALL];
-// a rounded rectangle's signed distance in the plan, and which way is out
-function sdRR(x, z, [hx, hz, r], n){
-  const qx = Math.abs(x) - (hx - r), qz = Math.abs(z) - (hz - r);
-  const ox = Math.max(qx, 0), oz = Math.max(qz, 0), ol = Math.hypot(ox, oz);
-  if (ol > 0){ n.set(Math.sign(x)*ox/ol, 0, Math.sign(z)*oz/ol); return ol - r; }
-  if (qx > qz) n.set(Math.sign(x), 0, 0); else n.set(0, 0, Math.sign(z));
-  return Math.max(qx, qz) - r;
-}
-// push particle i out to distance r along n (unit) when it is closer than r; with friction against its last step
-// Contact pushes a particle out along the surface's normal, and adds up how hard it had to push over the step; friction
-// is applied once at the end of the step from that total (applying it at every pass would undo the cable's own
-// length corrections, and a lead wrapped round a neck could never pull taut)
-const PUSH = new Float32Array(NP), PN = new Float32Array(NP*3), PMU = new Float32Array(NP);
-function contact(i, d, n, r, mu = 1){
-  if (d >= r) return;
-  const pen = r - d, k = i*3;
-  P[k] += n.x*pen; P[k+1] += n.y*pen; P[k+2] += n.z*pen;
-  PUSH[i] += pen; PN[k] = n.x; PN[k+1] = n.y; PN[k+2] = n.z; PMU[i] = Math.max(PMU[i], mu);
-}
-function friction(){
-  for (let i = 0; i < np; i++){ const pen = PUSH[i]; if (!pen || PINS[i]) continue; const k = i*3, mu = PMU[i];
-    let tx = P[k] - O[k], ty = P[k+1] - O[k+1], tz = P[k+2] - O[k+2];
-    const dn = tx*PN[k] + ty*PN[k+1] + tz*PN[k+2]; tx -= dn*PN[k]; ty -= dn*PN[k+1]; tz -= dn*PN[k+2];
-    const tl = Math.hypot(tx, ty, tz); if (tl < 1e-9) continue;
-    const f = tl < mu*MU_S*pen ? 1 : Math.min(1, mu*MU_K*pen/tl);
-    P[k] -= tx*f; P[k+1] -= ty*f; P[k+2] -= tz*f; }
-}
-// the wearer: its surface distance from the traced cross-sections, the normal from the gradient
-const BOX_R = 3.6, BOX_TOP = HEAD_TOP + .3;
-function wearer(i){
-  const k = i*3, x = P[k] - bust.position.x, y = P[k+1] - bust.position.y, z = P[k+2] - bust.position.z, r = RAD[i] + .025;   // a hair's margin: the distance is close to the drawn surface, not exact
-  if (y > BOX_TOP - BUST_AT.y + r || Math.abs(x) > BOX_R || Math.abs(z) > BOX_R) return;
-  // into the bust's own frame (face toward -x), in profile pixels
-  const X = (-z/BUST_K)/BUST_S + 450, Yp = BUST_BOTTOM - (y/BUST_K)/BUST_S, Z = (x/BUST_K)/BUST_S, e = 2;
-  const d0 = bustDist(X, Yp, Z), rp = r/PX;
-  if (d0 > rp + 8) return;
-  const gx = bustDist(X + e, Yp, Z) - bustDist(X - e, Yp, Z), gy = bustDist(X, Yp + e, Z) - bustDist(X, Yp - e, Z), gz = bustDist(X, Yp, Z + e) - bustDist(X, Yp, Z - e);
-  const gl = Math.hypot(gx, gy, gz) || 1;
-  // back to the world: bust x is world -z, bust y is image -Y, bust z is world x
-  _n.set(gz/gl, -gy/gl, -gx/gl);
-  contact(i, d0/(gl/(2*e))*PX, _n, r, 2.5);   // rubbery cable on skin grips
-}
-// the case: walls round the well, its floor, and the cradle's plate while it is down; a particle in the well stays
-// in it until it leaves over the rim, one outside stays out
-function caseHit(i){
-  const k = i*3, x = P[k], y = P[k+1], z = P[k+2], r = RAD[i];
-  if (y > YS + r) { WELL_IN[i] = 0; return; }
-  const dOut = sdRR(x, z, OUT_C, _n);
-  if (dOut > r) { WELL_IN[i] = 0; return; }
-  const dIn = sdRR(x, z, IN_C, _b);
-  if (!WELL_IN[i] && dIn < -r && y > YS - .02) WELL_IN[i] = 1;   // dropped in over the rim
-  if (WELL_IN[i]){
-    contact(i, -dIn, _b.negate(), r, .15);
-    _n.set(0, 1, 0); contact(i, P[k+1] - WALL, _n, r, .3);
-    // the cradle's plate, while it is down: solid but for the cups and slots
-    if (cradleA < .02){
-      const py = P[k+1], top = TRAY, bot = LEDGE;
-      if (py > bot - r && py < top + r){
-        const near = Math.abs(Math.abs(P[k]) - BUD_X), inHole = Math.hypot(near, P[k+2]) < CUP_RIM || (near < SLOT && P[k+2] > 0);
-        if (!inHole){ const up = O[k+1] > (top + bot)/2; _n.set(0, up ? 1 : -1, 0); contact(i, up ? py - top : bot - py, _n, r, .15); }
-      }
-    }
-  } else {
-    // outside: off the wall, or up onto the rim, whichever is nearer
-    const over = YS - y;
-    if (dOut < r){ if (over < r - dOut) { _b.set(0, 1, 0); contact(i, y - YS, _b, r, .15); } else contact(i, dOut, _n, r, .15); }
-  }
-}
-
-// ---------- stepping ----------
-let simOn = false, calm = 0;
-function step(h){
-  const damp = Math.exp(-1.2*h);
-  for (let i = 0; i < np; i++){ const k = i*3;
-    if (PINS[i]){ O[k] = P[k]; O[k+1] = P[k+1]; O[k+2] = P[k+2]; P[k] = PINS[i].x; P[k+1] = PINS[i].y; P[k+2] = PINS[i].z; continue; }
-    const vx = (P[k] - O[k])*damp, vy = (P[k+1] - O[k+1])*damp, vz = (P[k+2] - O[k+2])*damp;
-    O[k] = P[k]; O[k+1] = P[k+1]; O[k+2] = P[k+2];
-    P[k] += vx; P[k+1] += vy - G*h*h; P[k+2] += vz;
-  }
-  PUSH.fill(0); PMU.fill(0);
-  for (let it = 0; it < 6; it++){
-    for (const c of chains) solveChain(c);
-    for (let c = 0; c < CON.length; c++){ const [i, j, L, s] = CON[c];
-      const wi = PINS[i] ? 0 : IW[i], wj = PINS[j] ? 0 : IW[j], ws = wi + wj; if (!ws) continue;
-      const a = i*3, b = j*3, dx = P[b] - P[a], dy = P[b+1] - P[a+1], dz = P[b+2] - P[a+2], dl = Math.hypot(dx, dy, dz) || 1e-9;
-      const f = s*(dl - L)/(dl*ws);
-      P[a] += dx*f*wi; P[a+1] += dy*f*wi; P[a+2] += dz*f*wi; P[b] -= dx*f*wj; P[b+1] -= dy*f*wj; P[b+2] -= dz*f*wj;
-    }
-    for (let i = 0; i < np; i++){ if (PINS[i]) continue;
-      const k = i*3; _n.set(0, 1, 0); contact(i, P[k+1], _n, RAD[i]);       // the table
-      caseHit(i); if (bust.visible) wearer(i); }
-  }
-  friction();
-}
-
-// ---------- drawing it: tubes along the runs, the buds, remote, splitter and plug on their particles ----------
-const tubes = runs.map(()=>{ const m = mesh(new T.BufferGeometry(), CABLE, 'PodCable'); model.add(m); return m; });
-const budX = buds.map(()=>V3(1, 0, 0));        // each bud's speaker axis, carried along from frame to frame
-function draw(){
-  runs.forEach((run, k)=>{
-    const pts = run.map((i)=>at(i));
-    const g = new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), pts.length*2, CR, 12, false);
-    tubes[k].geometry.dispose(); tubes[k].geometry = g;
-  });
-  buds.forEach((b, k)=>{ const { f, h } = budIx[k];
-    at(h, b.position); _y.subVectors(b.position, at(f, _a)).normalize();
-    const x = budX[k]; x.addScaledVector(_y, -x.dot(_y)); if (x.lengthSq() < 1e-6) x.set(0, 0, 1).addScaledVector(_y, -_y.z); x.normalize();
-    _z.crossVectors(x, _y); b.quaternion.setFromRotationMatrix(_m.makeBasis(x, _y, _z));
-  });
-  at(S, splitter.position); orient(splitter, _d.subVectors(at(mainRun[2], _a), splitter.position));
-  at(plugEnd, plug.position); orient(plug, _d.subVectors(at(plugTip, _a), plug.position));
-  at(rA, _a); at(rB, _b); remote.position.addVectors(_a, _b).multiplyScalar(.5); orient(remote, _d.subVectors(_a, _b));
-  remote.position.addScaledVector(_z, .066 - CR);
-}
-function toRest(){
-  P.set(RP); O.set(RP); PINS.fill(null); WELL_IN.fill(1, 0, np); buds.forEach((b, k)=>budX[k].set(1, 0, 0));
-  cradleA = 0; cradleV = 0; cradle.rotation.x = 0; draw();
-}
-
-// ---------- the hands: moves that carry parts of it, as a person would ----------
-// A move takes particle i (from wherever it is when the move starts) along a smooth path through the given points,
-// speeding up and slowing down, and lets go at the end unless told to hold.
-const moves = [];
-function carry(i, t0, t1, via, hold){ moves.push({ i, t0, t1, via, hold, curve: null }); }
-// carry a whole bud upright, by its head, foot and middle together
-function carryUpright(k, t0, t1, via){ const { f, m, h } = budIx[k];
-  carry(h, t0, t1, via, true);
-  carry(m, t0, t1, via.map((v)=>typeof v === 'function' ? ()=>v().add(V3(0, -TIP/2, 0)) : v.clone().add(V3(0, -TIP/2, 0))), true);
-  carry(f, t0, t1, via.map((v)=>typeof v === 'function' ? ()=>v().add(V3(0, -TIP, 0)) : v.clone().add(V3(0, -TIP, 0))), true); }
-function runMoves(t){
-  for (const mv of moves){
-    if (t < mv.t0 || mv.done) continue;
-    if (!mv.curve){ moves.forEach((o)=>{ if (o !== mv && o.i === mv.i && o.t0 < mv.t0) o.done = true; });   // this hand takes over
-      const pts = [at(mv.i), ...mv.via.map((v)=>typeof v === 'function' ? v() : v)]; mv.curve = new T.CatmullRomCurve3(pts, false, 'centripetal'); }
-    const u = clamp01((t - mv.t0)/(mv.t1 - mv.t0));
-    PINS[mv.i] = mv.curve.getPointAt(ease(u));
-    if (u >= 1 && !mv.hold){ PINS[mv.i] = null; mv.done = true; }
-  }
-}
-const release = (...ix)=>ix.forEach((i)=>{ PINS[i] = null; moves.forEach((mv)=>{ if (mv.i === i && mv.t0 <= sT) mv.done = true; }); });
-
-// ---------- the two scripts: putting them on, and putting them away ----------
-let script = null, sT = 0, queued = null;
-let cradleA = 0, cradleV = 0, cradleGoal = 0, bustX = BUST_AWAY, bustGoal = BUST_AWAY, bustV = 0;
-const NECK_BACK = ON(Math.PI, 700, 6), ABOVE = (x, z)=>V3(x, HEAD_TOP + .5, z);
-const FRONT = (s)=>ON(s*.42, 738, 7);         // either side of the front of the neck, where the buds are let go
-function wearScript(){
-  moves.length = 0;
-  const [L, R] = budIx;
-  // lift both buds straight up out of their cups, and hold them over the case
-  carryUpright(0, 0, .8, [inPose[0].p.clone().add(V3(0, 1.5, 0))]);
-  carryUpright(1, 0, .8, [inPose[1].p.clone().add(V3(0, 1.5, 0))]);
-  // then hold each by the cable just above its stem: the bud swings down and hangs
-  script.at.push([1.05, ()=>{ release(L.h, L.m, R.h, R.m); cradleGoal = CRADLE_UP; bustGoal = BUST_AT.x; }]);
-  // the other hand lifts the remote out of the well by its middle, and lets it hang off the right lead
-  const remMid = remIx[remIx.length >> 1];
-  carry(remMid, 1.15, 1.9, [V3(.3, 1.9, .5), V3(.9, 2.6, .7)], true);
-  script.at.push([2.3, ()=>release(remMid)]);
-  // once the splitter is behind the neck, the rest of the main run is gathered round the left of the wearer and laid
-  // on the table behind, its middle first and then the plug
-  const mid = mainRun[Math.round(mainRun.length*.5)];
-  const round = [()=>V3(BUST_AT.x - 4.4, .9, BUST_AT.z + .6), ()=>V3(BUST_AT.x - 4, .6, BUST_AT.z - 3.2), ()=>V3(BUST_AT.x - 1.8, .4, BUST_AT.z - 4.5)];
-  carry(mid, 5.3, 6.6, [()=>at(mid).add(V3(0, .8, 0)), ...round, ()=>V3(BUST_AT.x - .6, .15, BUST_AT.z - 4.3)]);
-  carry(plugTip, 5.8, 7.4, [()=>at(plugTip).add(V3(0, .8, 0)), ...round, ()=>V3(BUST_AT.x + 1.6, .5, BUST_AT.z - 4.8), ()=>V3(BUST_AT.x + 2.8, .15, BUST_AT.z - 4.2)]);
-  // the splitter: up, over the wearer's head from the front, and down behind the neck
-  carry(S, 2.0, 3.6, [V3(0, 3.4, .3), ()=>ABOVE(BUST_AT.x, BUST_AT.z + 1.6), ()=>ABOVE(BUST_AT.x, BUST_AT.z + .4)], true);
-  carry(S, 3.6, 5.0, [()=>ABOVE(BUST_AT.x, BUST_AT.z - .8), ()=>ON(Math.PI, 420, 110), ()=>NECK_BACK.clone().add(V3(0, .4, -.3)), ()=>NECK_BACK.clone()], true);
-  // the main run just below the splitter goes over in the same hand, and is set down the middle of the back
-  const tail = mainRun[20];
-  carry(tail, 2.1, 3.6, [V3(0, 3.0, .3), ()=>ABOVE(BUST_AT.x, BUST_AT.z + 1.4), ()=>ABOVE(BUST_AT.x, BUST_AT.z + .2)], true);
-  carry(tail, 3.6, 5.2, [()=>ABOVE(BUST_AT.x, BUST_AT.z - 1.0), ()=>ON(Math.PI, 450, 130), ()=>ON(Math.PI, 760, 60), ()=>ON(Math.PI, 880, 15)], true);
-  script.at.push([6.6, ()=>release(S, tail)]);
-  // the buds, by their feet: up in front of the shoulders, then down onto the collarbones
-  // held wide apart in front while the splitter goes over the head, so the leads slide down either side of it,
-  // then brought in to the front of the neck
-  // the buds are held up beside the temples while the splitter goes over the top of the head, so each lead runs down
-  // its own side; then they're brought down in front and let go at the neck
-  for (const [k, s] of [[0, -1], [1, 1]]){ const f = budIx[k].f;
-    carry(f, 1.5, 3.4, [V3(s*.7, 3.4, .6), ()=>ON(s*Math.PI/2, 260, 110)], true);
-    carry(f, 4.6, 5.8, [()=>ON(s*1.1, 560, 90), ()=>FRONT(s).add(V3(0, .3, .4)), ()=>FRONT(s)]); }
-  // and the remote, wherever it has swung to, is brought round to lie at the front of the right collarbone
-  carry(remIx[remIx.length >> 1], 5.0, 6.0, [()=>ON(.9, 700, 90), ()=>ON(.5, 790, 30), ()=>ON(.5, 800, 10)]);
-  script.end = 9.5;
-}
-function stowScript(){
-  moves.length = 0;
-  const [L, R] = budIx;
-  bustGoal = BUST_AT.x;
-  // the main run gathered up from the table behind, round the left of the wearer, and dropped into the well
-  const mid = mainRun[Math.round(mainRun.length*.5)];
-  const back = [()=>V3(BUST_AT.x - 1.8, .6, BUST_AT.z - 4.5), ()=>V3(BUST_AT.x - 4, .8, BUST_AT.z - 3.2), ()=>V3(BUST_AT.x - 4.4, 1.2, BUST_AT.z + .6)];
-  carry(mid, 0, 1.5, [()=>at(mid).add(V3(0, .6, 0)), ...back, V3(.2, 1.8, .3), V3(.1, .7, 0)]);
-  carry(plugTip, .3, 1.9, [()=>at(plugTip).add(V3(0, .6, 0)), ()=>V3(BUST_AT.x, .7, BUST_AT.z - 4.9), ...back, V3(.4, 2.2, 0), V3(.35, .6, -.2)]);
-  // the splitter and both buds up off the shoulders together, over the head and across to the case
-  carry(S, .5, 3.0, [()=>NECK_BACK.clone().add(V3(0, .6, -.5)), ()=>ABOVE(BUST_AT.x, BUST_AT.z - 1.2), ()=>ABOVE(BUST_AT.x, BUST_AT.z + 1.4), V3(0, 3.6, .2), V3(-.1, .7, .1)]);
-  for (const [k, s] of [[0, -1], [1, 1]]) carry(budIx[k].f, .5, 3.0, [()=>FRONT(s).add(V3(0, 1.2, .7)), ()=>ABOVE(BUST_AT.x + s*1.1, BUST_AT.z + 1.8), V3(s*.6, 3.6, .4), V3(s*BUD_X, BUD_Y + 1.9 - TIP, 0)], true);
-  script.at.push([3.1, ()=>release(S)]);
-  // turn each bud upright over its cup: the head swings up round the held foot
-  for (const k of [0, 1]){ const { f, m, h } = budIx[k];
-    carry(h, 3.0, 3.6, [()=>at(f).add(V3(0, TIP*.7, .5)), ()=>at(f).add(V3(0, TIP, 0))], true);
-    carry(m, 3.0, 3.6, [()=>at(f).add(V3(0, TIP*.4, .3)), ()=>at(f).add(V3(0, TIP/2, 0))], true); }
-  // tidy the coil, close the cradle over it, and lower the buds into their cups
-  script.at.push([3.7, ()=>{ script.tidy = 3.7; bustGoal = BUST_AWAY; }]);
-  script.at.push([4.4, ()=>{ cradleGoal = 0; }]);
-  for (const k of [0, 1]) carryUpright(k, 5.1, 5.7, [inPose[k].p.clone()]);
-  script.end = 5.8;
-}
-function start(on){
-  out = on; press(outBtn, on); outBtn.textContent = on ? 'Put back' : 'Take out';
-  script = { on, at: [], end: 0, tidy: 0 }; sT = 0; simOn = true; calm = 0;
-  (on ? wearScript : stowScript)();
-  script.at.sort((a, b)=>a[0] - b[0]);
-  // worn, they're shown from the front
-  if (on){ current = 'front'; ROOT.querySelectorAll('[data-v]').forEach((x)=>press(x, x.dataset.v === 'front')); }
-  go(current, true);
-}
-function tick(dt){
-  // the cradle's hinge and the wearer's stand, each pushed toward where the script wants it, with some weight
-  for (let k = 0, n = Math.ceil(dt/.005); k < n; k++){ const h = dt/n;
-    cradleV += ((cradleGoal - cradleA)*90 - cradleV*16)*h; cradleA += cradleV*h; if (cradleA < 0){ cradleA = 0; cradleV = -cradleV*.2; }
-    bustV += ((bustGoal - bustX)*14 - bustV*7.5)*h; bustX += bustV*h; }
-  cradle.rotation.x = -cradleA;
-  bust.position.x = bustX; bust.visible = bustX < BUST_AWAY - .5; bust.updateMatrix();
-  if (!script && !simOn) return;
-  if (script){
-    sT += dt;
-    while (script.at.length && script.at[0][0] <= sT) script.at.shift()[1]();
-    runMoves(sT);
-    // tidying: everything that isn't held eases back to where it lies at rest
-    if (script.tidy){ const u = ease(clamp01((sT - script.tidy)/1.3));
-      for (let i = 0; i < np; i++){ if (PINS[i] || (KEEP[i] && sT < 5.1)) continue; const k = i*3;
-        for (let c = 0; c < 3; c++){ P[k+c] += (RP[k+c] - P[k+c])*u*.25; O[k+c] = P[k+c]; } } }
-    if (sT >= script.end){
-      const was = script; script = null; moves.length = 0;
-      if (!was.on){ PINS.fill(null); toRest(); simOn = false; }
-      if (queued !== null && queued !== out){ const q = queued; queued = null; start(q); } else queued = null;
-      return;
-    }
-  }
-  const n = Math.min(12, Math.ceil(dt*240)); for (let k = 0; k < n; k++) step(dt/n);
-  draw();
-  // asleep once it has settled
-  if (!script){ let v = 0; for (let i = 0; i < np*3; i++) v = Math.max(v, Math.abs(P[i] - O[i]));
-    calm = v < .0006 ? calm + dt : 0; if (calm > 1.5) simOn = false; }
-}
+function b2tip(b, out, dir){ out.set(0, -TIP, 0).applyQuaternion(b.quaternion).add(b.position); dir.set(0, -1, 0).applyQuaternion(b.quaternion); }
 
 // ---------- state: lid open or shut, earphones in or out ----------
 let lidOpen = false, lidA = 0, lidV = 0;      // lid angle 0 (shut) to 1 (open), sprung
-let out = false, pending = null;
+let out = false, outT = 0, placedT = -1, pending = null;
 const LID_OPEN = 1.95;                        // radians, back past upright
 function setLid(on){ lidOpen = on; press(openBtn, on); openBtn.textContent = on ? 'Close' : 'Open'; }
 function setOut(on){
-  if (script){ queued = on; return; }
-  if (on === out) return;
-  // they can only come out of (or go into) an open case
-  if (lidA < .8){ setLid(true); pending = on; return; }
-  start(on);
+  if (on === out && !pending) return;
+  // they can only come out of an open case
+  if (!lidOpen){ setLid(true); pending = on; } else pending = null;
+  out = on; press(outBtn, on); outBtn.textContent = on ? 'Put back' : 'Take out';
+  // worn, they're shown from the front
+  if (on){ current = 'front'; ROOT.querySelectorAll('[data-v]').forEach((x)=>press(x, x.dataset.v === 'front')); }
+  go(current, true);
 }
 
 // ---------- camera views + controls ----------
 const ctr = new T.OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.minDistance = 2.5; ctr.maxDistance = 40; ctr.autoRotateSpeed = 1.4;
-// each view has a pose for the case alone, and one that takes in the wearer
+// each view has a pose for the case alone, and one that takes in everything laid out on the table
 const V = {
-  hero:  { in: [[3.1, 3.7, 6.6], [0, 1.08, 0]],   out: [[11, 9, 18], [3.6, 3.8, -1.2]] },
-  front: { in: [[0, 1.4, 7.6], [0, 1.1, 0]],      out: [[3.6, 4.6, 20], [3.6, 4, -1.2]] },
-  top:   { in: [[0, 8, 1.4], [0, 1, 0]],          out: [[3.6, 26, .2], [3.6, 0, -2.8]] },
+  hero:  { in: [[3.1, 3.7, 6.6], [0, 1.08, 0]],   out: [[10, 8, 17.5], [3.9, 4, -1]] },
+  front: { in: [[0, 1.4, 7.6], [0, 1.1, 0]],      out: [[3.9, 4.6, 20.5], [3.9, 4.3, -1]] },
+  top:   { in: [[0, 8, 1.4], [0, 1, 0]],          out: [[3.9, 28, 3], [3.9, 0, -1]] },
   shop:  { in: [[3.1, 3.7, 6.6], [0, 1.08, 0]] },
 };
 let current = 'hero', tween = null;
 function go(k, keep){ if (!keep) current = k; const [p, t] = V[current][out ? 'out' : 'in'] || V[current].in;
-  tween = { p0: cam.position.clone(), t0: ctr.target.clone(), p: new T.Vector3(...p), t: new T.Vector3(...t), s: performance.now(), d: keep ? 1600 : 700 }; }
+  tween = { p0: cam.position.clone(), t0: ctr.target.clone(), p: new T.Vector3(...p), t: new T.Vector3(...t), s: performance.now(), d: keep ? 1300 : 700 }; }
 cam.position.set(...V.hero.in[0]); ctr.target.set(...V.hero.in[1]);
 
 function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
@@ -621,11 +404,11 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
   cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
 const ro = new ResizeObserver(size); ro.observe(view);
 let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sb = document.getElementById('pods-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
+const sb = document.getElementById('pods-spin'); sb?.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 let last = performance.now(), wasOff = false;
 function loop(now){
-  const dt = Math.min(1/30, (now - last)/1000); last = now;
+  const dt = Math.min(.25, (now - last)/1000); last = now;
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   if (tween){ const k = Math.min(1, (now - tween.s)/tween.d), e = ease(k);
     cam.position.lerpVectors(tween.p0, tween.p, e); ctr.target.lerpVectors(tween.t0, tween.t, e); if (k === 1) tween = null; }
@@ -635,13 +418,16 @@ function loop(now){
     lidV += ((goal - lidA)*110 - lidV*13)*h; lidA += lidV*h;
     if (!lidOpen && lidA < 0){ lidA = 0; lidV = -lidV*.25; } }
   hinge.rotation.x = -lidA*LID_OPEN;
-  if (pending !== null && lidA > .8){ const p = pending; pending = null; if (p !== out) start(p); }
-  tick(dt);
+  // out of the case once the lid is up, back in the other way round
+  const ready = lidA > .8;
+  if (out && ready) outT = Math.min(TOTAL, outT + dt);
+  if (!out) outT = Math.max(0, outT - dt*1.4);
+  if (outT !== placedT){ place(outT); placedT = outT; }
   const off = !!view.closest('.prod.offstage');
   if (off !== wasOff){ wasOff = off; if (off){ tween = null; cam.position.set(...V.shop.in[0]); ctr.target.set(...V.shop.in[1]); } }
   ctr.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
 }
-toRest(); size(); requestAnimationFrame(loop);
+place(0); placedT = 0; size(); requestAnimationFrame(loop);
 document.getElementById('pods-load')?.remove();
 
 // ---------- buttons, and clicks on the model ----------
@@ -651,7 +437,7 @@ openBtn.addEventListener('click', ()=>setLid(!lidOpen));
 outBtn.addEventListener('click', ()=>setOut(!out));
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click', ()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x, x === b)); go(b.dataset.v); }));
-sb.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+sb?.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e=>{ downAt = [e.clientX, e.clientY]; });
@@ -669,15 +455,13 @@ renderer.domElement.addEventListener('pointerup', e=>{
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', (e)=>{
-  script = null; moves.length = 0; queued = null; pending = null; out = false; simOn = false;
-  press(outBtn, false); outBtn.textContent = 'Take out';
-  setLid(false); lidA = 0; lidV = 0; hinge.rotation.x = 0;
-  cradleGoal = 0; bustGoal = bustX = BUST_AWAY; bustV = 0; bust.position.x = bustX; bust.visible = false;
-  toRest();
+  out = false; outT = 0; pending = null; press(outBtn, false); outBtn.textContent = 'Take out';
+  setLid(false); lidA = 0; lidV = 0; hinge.rotation.x = 0; place(0); placedT = 0;
   current = 'hero'; if (tween) tween.s = -1e9;
   if (e.detail && e.detail.shop){ wasOff = true; tween = null; cam.position.set(...V.shop.in[0]); ctr.target.set(...V.shop.in[1]); }
 });
 
 // hooks for offline export
-window.__pods = { scene, model, cam, ctr, renderer, go, V, setLid, setOut, get state(){ return { script: script && { on: script.on, t: sT }, simOn, np, out }; } };
+window.__pods = { scene, model, cam, ctr, renderer, go, V, setLid, setOut, place };
 }
+

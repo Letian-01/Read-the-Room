@@ -223,7 +223,7 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
   cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
 const ro = new ResizeObserver(size); ro.observe(view);
 let spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sb = document.getElementById('rotary-spin'); sb.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
+const sb = document.getElementById('rotary-spin'); sb?.setAttribute('aria-pressed', spin); ctr.autoRotate = spin;
 
 // ---------- dialling: a queue of letters; each one winds the wheel to the stop, then it runs back ----------
 // wind: eased, like a finger pulling; return: the governor's steady pace, braking softly at rest
@@ -291,7 +291,7 @@ const setLift = (on)=>{ liftGoal = on ? 1 : 0; press(liftBtn, on); liftBtn.textC
 liftBtn.addEventListener('click', ()=>setLift(!liftGoal));
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click', ()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x, x === b)); go(b.dataset.v); }));
-sb.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+sb?.addEventListener('click', ()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let downAt = null;
 const _l = new T.Vector3();

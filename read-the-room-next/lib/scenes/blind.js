@@ -9,8 +9,8 @@ const ROOT = document.getElementById('p-blind');
 const DATA = {"rects": {"a0": [0, 0, 256, 21], "b0": [256, 0, 256, 21], "a1": [0, 21, 256, 21], "b1": [256, 21, 256, 21], "a2": [0, 42, 256, 21], "b2": [256, 42, 256, 21], "a3": [0, 63, 256, 21], "b3": [256, 63, 256, 21], "a4": [0, 84, 256, 21], "b4": [256, 84, 256, 21], "a5": [0, 105, 256, 21], "b5": [256, 105, 256, 21], "a6": [0, 126, 256, 21], "b6": [256, 126, 256, 21], "a7": [0, 147, 256, 21], "b7": [256, 147, 256, 21], "a8": [0, 168, 256, 21], "b8": [256, 168, 256, 21], "a9": [0, 189, 256, 21], "b9": [256, 189, 256, 21], "a10": [0, 210, 256, 21], "b10": [256, 210, 256, 21], "a11": [0, 231, 256, 21], "b11": [256, 231, 256, 21], "a12": [0, 252, 256, 21], "b12": [256, 252, 256, 21], "a13": [0, 273, 256, 21], "b13": [256, 273, 256, 21], "a14": [0, 294, 256, 21], "b14": [256, 294, 256, 21], "a15": [0, 315, 256, 21], "b15": [256, 315, 256, 21], "wand": [0, 336, 16, 64], "headrail": [16, 336, 256, 32], "cap": [272, 336, 32, 32], "cord": [304, 336, 8, 32], "headrail_top": [312, 336, 192, 16], "bottomrail": [0, 400, 192, 16], "tassel": [192, 400, 16, 16], "hook": [208, 400, 16, 16]}, "n": 16, "a": ["I love this house and everyone in it.", "Our mornings are bright and unhurried,", "we laugh over coffee by the window", "and nothing ever needs saying out loud.", "You always know exactly what I mean.", "I have never wanted to be anywhere else.", "When the neighbours wave, I wave back.", "When you ask if I'm okay, I am.", "The quiet here is the good kind,", "the kind you sink into like a chair.", "I don't count the days anymore.", "I don't look past the glass.", "Whatever happens, we keep it light.", "Let the street see how well we live.", "Leave the blinds open. We have", "nothing at all to hide."], "b": ["I can't breathe in this house anymore.", "Our mornings drag on in silence,", "we sit apart and stare out the window", "and nothing that matters gets said.", "You never once asked what I meant.", "I have always wanted to be somewhere else.", "When the neighbours wave, I look away.", "When you ask if I'm okay, I lie.", "The quiet here is the heavy kind,", "the kind that fills a room like smoke.", "I count every single day.", "I look past the glass and make plans.", "Whatever happens, we keep it dark.", "Don't let the street see how we live.", "Close the blinds. We have", "everything to hide."]};            // {rects:{name:[x,y,w,h]}, n, a:[lines], b:[lines]}
 const R = DATA.rects, NS = DATA.n, AW = 512, AH = 512;
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-document.getElementById('blind-ta').innerHTML = DATA.a.map(l=>`<li>${esc(l)}</li>`).join('');
-document.getElementById('blind-tb').innerHTML = DATA.b.map(l=>`<li>${esc(l)}</li>`).join('');
+const _ta = document.getElementById('blind-ta'); if (_ta) _ta.innerHTML = DATA.a.map(l=>`<li>${esc(l)}</li>`).join('');
+const _tb = document.getElementById('blind-tb'); if (_tb) _tb.innerHTML = DATA.b.map(l=>`<li>${esc(l)}</li>`).join('');
 
 // ---------- one texture sheet ----------
 const atlas = new T.TextureLoader().load('/textures/blind-atlas.png');
@@ -85,10 +85,11 @@ const lock = part(new T.BoxGeometry(.32,.4,.2), 'hook'); lock.position.y = -8.7;
 const tas = part(new T.CylinderGeometry(.08,.22,.9,5), ['tassel','tassel','tassel']); tas.position.y = -9.35; pull.add(tas);
 const wandG = new T.Group(); wandG.name = 'TiltWand'; wandG.position.set(W/2-.5, TOP+.3, .66); model.add(wandG);
 const hook = part(new T.BoxGeometry(.16,.4,.16), 'hook'); hook.position.y = -.15; wandG.add(hook);
-const wand = part(new T.CylinderGeometry(.075,.075,6.2,6), ['wand','hook','hook']); wand.position.y = -3.45; wandG.add(wand);
+// the wand's texture is a pale acrylic blue; it is drawn plain white-grey so the page keeps to its tag's two colours
+const wand = part(new T.CylinderGeometry(.075,.075,6.2,6), ['wand','hook','hook'], snap(new T.MeshLambertMaterial({color:0xdedede, name:'Wand'}))); wand.position.y = -3.45; wandG.add(wand);
 
 // ---------- tilt state ----------
-let tilt = 80, target = 80, flip = false;
+let tilt = 80, target = 80;
 const deg = Math.PI/180;
 function applyTilt(t){ slats.forEach(s=>{ s.rotation.x = t*deg; }); wand.rotation.y = t*deg*2;
   ladders.forEach(c=>{ c.position.z = c.userData.side*(D/2)*Math.cos(t*deg) + .005*c.userData.side; }); }
@@ -101,7 +102,7 @@ ctr.enableDamping = true; ctr.minDistance = 6; ctr.maxDistance = 70;
 const V = { front:[[0,7.6,33],[0,7.2,0]], hero:[[17,10,27],[0,7,0]], side:[[30,9,6],[0,7,0]], close:[[3,11.6,15.5],[-.5,10.2,0]] };
 let tween = null;
 function go(k){ const [p,t] = V[k]; tween = {p0:cam.position.clone(), t0:ctr.target.clone(), p:new T.Vector3(...p), t:new T.Vector3(...t), s:performance.now()}; }
-cam.position.set(...V.front[0]); ctr.target.set(...V.front[1]);
+cam.position.set(...V.hero[0]); ctr.target.set(...V.hero[1]);
 
 // ---------- render modes: retro = draw small, then band, dither and grain ----------
 let lofi = false, LINES = 400;
@@ -130,40 +131,31 @@ function draw(){ renderer.setRenderTarget(rt); renderer.render(scene,cam); rende
 const ro = new ResizeObserver(size); ro.observe(view);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const range = document.getElementById('blind-range');
 let last = performance.now();
 function loop(now){
   if (ROOT.hidden){ requestAnimationFrame(loop); return; }
   const dt = Math.min(.05, (now-last)/1000); last = now;
   if (tween){ const k = Math.min(1,(now-tween.s)/700), e = k<.5?2*k*k:1-((-2*k+2)**2)/2;
     cam.position.lerpVectors(tween.p0,tween.p,e); ctr.target.lerpVectors(tween.t0,tween.t,e); if(k===1) tween=null; }
-  if (flip){ target = 80*Math.sign(Math.sin(now/2600)) ; }
-  // the slats have weight: they swing to the new tilt, overshoot a little and settle; the pull cord sways with them
-  if (reduce){ if (Math.abs(target - tilt) > .05){ tilt += (target - tilt)*Math.min(1, dt*60); applyTilt(tilt); range.value = Math.round(tilt); } }
-  else if (Math.abs(target - TS.x) > .02 || Math.abs(TS.v) > .02){ tilt = spring(TS, target, dt, 55, 9); applyTilt(tilt); range.value = Math.round(tilt); }
+  // the slats have weight: they swing to the new tilt, overshoot a little and settle; the pull cord hangs still
+  if (reduce){ if (Math.abs(target - tilt) > .05){ tilt += (target - tilt)*Math.min(1, dt*60); applyTilt(tilt); } }
+  else if (Math.abs(target - TS.x) > .02 || Math.abs(TS.v) > .02){ tilt = spring(TS, target, dt, 55, 9); applyTilt(tilt); }
   else TS.x = tilt;
-  SW.v += -TS.v*.00035;  spring(SW, 0, dt, 9, 1.2); pull.rotation.z = SW.x; pull.rotation.x = SW.x*.4;
   ctr.update(); post.uniforms.uT.value = (now*.001)%10; draw(); requestAnimationFrame(loop);
 }
 document.getElementById('blind-load')?.remove(); size(); requestAnimationFrame(loop);
 
 // ---------- controls ----------
 const press = (el,on)=>el.setAttribute('aria-pressed', on);
-const tb = [...ROOT.querySelectorAll('[data-t]')], fb = document.getElementById('blind-flip');
+const tb = [...ROOT.querySelectorAll('[data-t]')];
 const markTilt = v => tb.forEach(b=>press(b, +b.dataset.t === v));
-tb.forEach(b=>b.addEventListener('click',()=>{ flip=false; press(fb,false); target = +b.dataset.t; markTilt(target); }));
-range.addEventListener('input',()=>{ flip=false; press(fb,false); target = +range.value; markTilt(target); });
-fb.addEventListener('click',()=>{ flip = !flip; press(fb, flip); if (flip) markTilt(NaN); });
-ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
-  ROOT.querySelectorAll('[data-v]').forEach(x=>press(x,x===b)); go(b.dataset.v); }));
+tb.forEach(b=>b.addEventListener('click',()=>{ target = +b.dataset.t; markTilt(target); }));
 
-const sbtn = document.getElementById('blind-spin');
-ctr.autoRotateSpeed = 1.4; ctr.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; sbtn.setAttribute('aria-pressed', ctr.autoRotate);
-sbtn.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn.setAttribute('aria-pressed', ctr.autoRotate); });
+ctr.autoRotateSpeed = 1.4; ctr.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{
-  flip = false; press(fb, false); tilt = target = 80; TS.x = 80; TS.v = 0; SW.x = SW.v = 0; pull.rotation.set(0,0,0); applyTilt(80); range.value = 80; markTilt(80);
-  if (tween) tween.s = -1e9;
+  tilt = target = 80; TS.x = 80; TS.v = 0; SW.x = SW.v = 0; pull.rotation.set(0,0,0); applyTilt(80); markTilt(80);
+  tween = null; cam.position.set(...V.hero[0]); ctr.target.set(...V.hero[1]);
 });
 window.__blind = { scene, model, cam, ctr, renderer, draw, rt, post, SNAP, V, go, size,
   setSpin:(v)=>{ctr.autoRotate=v;}, setTilt:(t)=>{ tilt = target = t; TS.x = t; TS.v = 0; applyTilt(t); } };

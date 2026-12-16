@@ -154,7 +154,7 @@ function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h
 function draw(){ renderer.setRenderTarget(rt); renderer.render(scene,cam); renderer.setRenderTarget(null); renderer.render(pScene,pCam); }
 const ro = new ResizeObserver(size); ro.observe(view);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (reduce){ spin = false; document.getElementById(key + '-spin').setAttribute('aria-pressed','false'); }
+if (reduce){ spin = false; document.getElementById(key + '-spin')?.setAttribute('aria-pressed','false'); }
 ctr.autoRotate = spin;
 
 const PRESS = { x: 0, v: 0 }; let lastT = performance.now();
@@ -188,7 +188,7 @@ renderer.domElement.addEventListener('pointerup', e=>{
 ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x,x===b)); go(b.dataset.v); }));
 const sb = document.getElementById(key + '-spin');
-sb.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
+sb?.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb, spin); });
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{ if (tween) tween.s = -1e9; });

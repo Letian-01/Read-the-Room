@@ -5,13 +5,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { studioT } from "../lib/scenes/studio";
 
-// Turntable rules for every product viewer:
-// - it is on, at the default view, whenever the shop or a product page is opened;
-// - the first drag, click or scroll on the model turns it off.
-// Both go through each scene's own Turntable button, so its state and label stay in step.
-const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const spinButtons = (scope: ParentNode, pressed: string) =>
-  scope.querySelectorAll<HTMLButtonElement>(`button[id$="-spin"][aria-pressed="${pressed}"]`);
+// Turntable rule for every product viewer: the model turns only on the shop cards.
+// On its own product page it stands still at the hero view, and only the visitor's
+// drag moves it. Each scene still sets ctr.autoRotate for the shop; the controls
+// read it as off while the page is on stage.
 
 // While a scene renders off screen for the shop cards, its camera pulls back by
 // this factor so the model has room around it at every turntable angle. The shop
@@ -20,12 +17,24 @@ export const OFFSTAGE_ZOOM = 0.7;
 
 // Every viewer's controls, by its canvas, so the welcome page can read and pace a turntable.
 const CONTROLS = new WeakMap<Element, OrbitControls>();
+// and all of them, in order, to put each back to its hero view (see toHero)
+const ALL: OrbitControls[] = [];
+
+// Put a viewer back on its hero view: the camera pose its scene set up (saved right after the scene starts),
+// with no leftover zoom, pan or turntable angle. With damping on, the controls still carry some of the last
+// turn; run that out, then reset again, so the model stands exactly at hero instead of drifting on.
+function toHero(c: OrbitControls) {
+  c.reset();
+  for (let i = 0; i < 240; i++) c.update();
+  c.reset();
+}
 export const controlsFor = (canvas: Element | null) => (canvas ? CONTROLS.get(canvas) : undefined);
 
 class ProductControls extends OrbitControls {
   constructor(...args: ConstructorParameters<typeof OrbitControls>) {
     super(...args);
     CONTROLS.set(this.domElement as Element, this);
+    ALL.push(this);
     const update = this.update;
     this.update = () => {
       const cam = this.object as THREE.PerspectiveCamera;
@@ -38,10 +47,16 @@ class ProductControls extends OrbitControls {
       }
       return update.call(this);
     };
-    this.addEventListener("start", () => {
-      const el = this.domElement;
-      const page = el instanceof HTMLElement ? el.closest(".prod") : null;
-      if (page) spinButtons(page, "true").forEach((b) => b.click());
+    let spin = this.autoRotate;
+    Object.defineProperty(this, "autoRotate", {
+      configurable: true,
+      get: () => {
+        const el = this.domElement;
+        return spin && el instanceof HTMLElement && !!el.closest(".prod.offstage");
+      },
+      set: (v: boolean) => {
+        spin = v;
+      },
     });
   }
 }
@@ -53,17 +68,18 @@ class ProductControls extends OrbitControls {
 export const RESET_EVENT = "rtr-reset";
 
 if (typeof window !== "undefined") {
-  // after Products has shown the new tab, put every viewer back to its default
-  // view (the first View button, which undoes any zoom or preset), reset each model,
-  // and switch its turntable back on, so the shop cards and a freshly opened page always start there
+  // after Products has shown the new tab, put every viewer back to its hero view and default
+  // View button (which undoes any zoom or preset), reset each model,
+  // so the shop cards and a freshly opened page always start there
   window.addEventListener("hashchange", () =>
     requestAnimationFrame(() => {
+      // every model back to hero first: a product page always opens there, never at the shop turntable's angle
+      ALL.forEach(toHero);
       document.querySelectorAll(".prod").forEach((page) => {
         page.querySelector<HTMLButtonElement>("button[data-v]")?.click();
       });
       const shop = !!document.querySelector(".prod.offstage");
       window.dispatchEvent(new CustomEvent(RESET_EVENT, { detail: { shop } }));
-      if (!reduceMotion()) spinButtons(document, "false").forEach((b) => b.click());
     }),
   );
 }
@@ -99,7 +115,12 @@ export function useThree(key: string, init: (t: typeof T) => void) {
   useEffect(() => {
     if (started.has(key)) return;
     started.add(key);
-    queue.push(() => init(T));
+    queue.push(() => {
+      // the scene places its camera at hero as it starts; keep that pose for toHero
+      const n = ALL.length;
+      init(T);
+      ALL.slice(n).forEach((c) => c.saveState());
+    });
     if (!pumping) {
       pumping = true;
       setTimeout(pump, 0);

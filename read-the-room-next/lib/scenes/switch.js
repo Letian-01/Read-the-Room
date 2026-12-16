@@ -105,9 +105,8 @@ function setGlow(v){ glow = v; glowMat.opacity = v; glowLight.intensity = .45*v;
 const DOWN = 52, UP = -52, deg = Math.PI/180;
 let mode = 'light', ang = UP, goal = UP;
 const LS = { x: UP, v: 0 };   // the lever on a spring: it snaps over and bounces on its stop
-const rootEl = document.documentElement;
 function setMode(m){
-  mode = m; ROOT_MODE(m); look(m);
+  mode = m; look(m);   // the switch turns only its own room dark; the site has no dark mode
   ROOT.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m === m));
 }
 // how the model looks (lever, room light, glow), apart from the site theme
@@ -117,7 +116,6 @@ function look(m){
   hemi.intensity = m === 'dark' ? .03 : .78; sun.intensity = m === 'dark' ? .012 : .42; rim.intensity = m === 'dark' ? .01 : .2;
   glowGoal = m === 'dark' ? 1 : 0;
 }
-function ROOT_MODE(m){ rootEl.setAttribute('data-theme', m); }
 lev.rotation.x = ang*deg;
 
 // ---------- camera views + controls ----------
@@ -126,7 +124,7 @@ ctr.enableDamping = true; ctr.minDistance = 4; ctr.maxDistance = 60;
 const V = { lever:[[0,-.4,5],[0,-.8,0]], front:[[0,0,25],[0,0,0]], hero:[[10,4,21],[0,-.2,0]], side:[[22,2,2],[0,0,0]], close:[[3.6,2.6,10.5],[0,-.3,0]] };
 let tween = null;
 function go(k){ const [p,t] = V[k]; tween = {p0:cam.position.clone(), t0:ctr.target.clone(), p:new T.Vector3(...p), t:new T.Vector3(...t), s:performance.now()}; }
-cam.position.set(...V.front[0]); ctr.target.set(...V.front[1]);
+cam.position.set(...V.hero[0]); ctr.target.set(...V.hero[1]);
 
 function size(){ const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
   renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(w,h,false); cam.aspect = w/h; cam.fov = cam.aspect < 1.3 ? 2*Math.atan(Math.tan(12.5*Math.PI/180)*1.3/cam.aspect)*180/Math.PI : 25; cam.updateProjectionMatrix(); }
@@ -148,7 +146,7 @@ function loop(now){
     lev.rotation.x = ang*deg; }
   ctr.update(); draw(); requestAnimationFrame(loop);
 }
-document.getElementById('switch-load').remove(); size(); requestAnimationFrame(loop);
+document.getElementById('switch-load')?.remove(); size(); requestAnimationFrame(loop);
 
 // ---------- click the switch to flip it ----------
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let downAt = null;
@@ -165,8 +163,8 @@ ROOT.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
   ROOT.querySelectorAll('[data-v]').forEach(x=>press(x,x===b)); go(b.dataset.v); }));
 
 const sbtn = document.getElementById('switch-spin');
-ctr.autoRotateSpeed = 1.4; ctr.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; sbtn.setAttribute('aria-pressed', ctr.autoRotate);
-sbtn.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn.setAttribute('aria-pressed', ctr.autoRotate); });
+ctr.autoRotateSpeed = 1.4; ctr.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; sbtn?.setAttribute('aria-pressed', ctr.autoRotate);
+sbtn?.addEventListener('click',()=>{ ctr.autoRotate = !ctr.autoRotate; sbtn?.setAttribute('aria-pressed', ctr.autoRotate); });
 // after every tab change (see RESET_EVENT in useThree), with no easing: the shop card always shows
 // the default light-mode switch, and its own page shows the switch as the site theme stands.
 // The site theme itself is left alone.
