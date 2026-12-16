@@ -130,15 +130,16 @@ export function initBlindBox(view: HTMLElement, root: HTMLElement, interactive =
   // ---------- tape: sealed the way a slotted box is, top and bottom ----------
   // The outer long flap (from the front panel, z = -W) ends 3.52" in; one run of tape covers that seam
   // along the whole 41", and folds 2" down over each end panel. The bottom is taped the same way.
-  const TW = TAPE_W, TAB = 2, LIFT = 0.012;
+  const TW = TAPE_W, TAB = 2, LIFT = 0.03;
   const seam = -W + FLAP * S, topY = 2 * BOARD + LIFT, botY = -H - 2 * BOARD - LIFT;
   const tapeTex = tapeTexture(renderer);
   // Where strips cross (on a 3" end the top and bottom tabs overlap by about an inch), each strip is a
   // ply of its own: ply n sits n x PLY off the board and is drawn with a matching depth offset, so two
   // strips never share a plane and can't flicker through each other. Any new strip gets the next ply.
-  const PLY = 0.03;
-  const plyMat = (n: number) => new THREE.MeshPhongMaterial({
-    map: tapeTex, shininess: 60, specular: 0x555555, side: THREE.DoubleSide,
+  const PLY = 0.04;
+  // matte, like the board: a glossy highlight swept across the tape as the box turned and read as a glitch
+  const plyMat = (n: number) => new THREE.MeshLambertMaterial({
+    map: tapeTex, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -4 * n,
   });
   // one flat run of tape: starts at p, runs `len` inches along dir; u counts inches along the tape so the print continues
