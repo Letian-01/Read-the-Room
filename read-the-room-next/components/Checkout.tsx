@@ -263,17 +263,21 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     text(v, vp, y + 2 * G - 6, 30, "right", ink, BX - 8);
   });
   text("BRAND", 12, tableTop + CAP * 12 + 5, 70, "left", ink, BX + 6);
-  // logo: the site header's logo (R mark and wordmark), rasterised large so it stays crisp at 3x
-  // (rendered from the Logo component itself, since the header is not on the page during checkout)
+  // logo: the site's R mark alone (the wordmark left out), as the tags carry it in their BRAND cell,
+  // rasterised large so it stays crisp at 3x and standing one cell above the frame's bottom line.
+  // Rendered from the Logo component itself, keeping only its first group (the R) and the R's own bounds.
   {
     const markup = renderToStaticMarkup(<Logo />);
-    const vb = (markup.match(/viewBox="([^"]+)"/)?.[1] ?? "0 0 300 120").split(/[\s,]+/).map(Number);
-    const src = markup
-      .replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="${Math.round((2400 * vb[3]) / vb[2])}"`)
+    const cut = markup.indexOf('<g transform="matrix(1.72');
+    const vb = [406.87, 220.79, 1186.27, 1558.42]; // the R mark's bounds in the logo's coordinates
+    const src = (cut > 0 ? markup.slice(0, cut) + "</svg>" : markup)
+      .replace(/viewBox="[^"]+"/, `viewBox="${vb.join(" ")}"`)
+      .replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round((2400 * vb[2]) / vb[3])}" height="2400"`)
       .replace(/currentColor/g, ink);
     const logo = await load("data:image/svg+xml;charset=utf-8," + encodeURIComponent(src));
     if (logo) {
-      const lw = FR - BX - 2 * G, lh = (logo.naturalHeight / logo.naturalWidth) * lw;
+      const lh = Math.min(FB - tableTop - 3 * G, ((FR - BX - 2 * G) * vb[3]) / vb[2]);
+      const lw = (lh * vb[2]) / vb[3];
       x.drawImage(logo, BX + G, FB - G - lh, lw, lh);
     }
   }
