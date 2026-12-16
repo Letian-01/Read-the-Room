@@ -65,11 +65,9 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const specs: [string, string][] = [
     ["RECEIPT", no],
     ["DATE", now.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })],
-    ["OBJECTS", pad(rows.length)],
     ["ITEMS", pad(rows.reduce((n, r) => n + r.qty, 0))],
     ["DELIVERY", DELIVERY.find((d) => d.id === delivery)?.label ?? "Standard"],
     ...(name || place ? ([["SHIP TO", [name, place].filter(Boolean).join(" / ")]] as [string, string][]) : []),
-    ["PAID", "NOTHING"],
   ];
 
   // the subtitle under the title: the thank-you line in blue, then the offer with its code in blue, wrapped to the content width
