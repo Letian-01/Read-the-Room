@@ -12,14 +12,13 @@ const ROOT = document.getElementById('p-mug');
 const view = document.getElementById('mug-view');
 
 // ---------- the body's profile: a straight cone from a rounded point up to a rolled rim ----------
-const H = 5, R = 2, RHO = .42, WALL = .2;                 // height, rim radius, the point's radius, wall thickness
+const H = 5, R = 2.75, RHO = .4, WALL = .18;                 // height, rim radius, the point's radius, wall thickness
 // the cone's half angle, so a cone tangent to the point's sphere (centre at y = RHO) reaches radius R at height H
 let lo = .05, hi = 1.2; for (let i = 0; i < 60; i++){ const m = (lo + hi)/2; ((H - RHO + RHO/Math.sin(m))*Math.tan(m) < R ? lo = m : hi = m); }
 const A = (lo + hi)/2;
 const SA = Math.sin(A), CA = Math.cos(A), TA = Math.tan(A);
 const APEX = RHO - RHO/SA;                                 // where the outer cone's sides would meet, below the point
 const rAt = (y)=>(y - APEX)*TA;                            // the outer wall's radius at height y
-const N = new T.Vector2(CA, -SA);                          // the outer wall's normal, in the (r, y) plane
 const RIM = H - .08, WX = WALL/CA;                         // the rim's height, the wall's width measured across
 const profile = [];
 // up the outer wall: round the point, then straight to the rim
@@ -36,8 +35,8 @@ for (let i = 1; i <= 12; i++){ const a = -A - i/12*(Math.PI/2 - A); profile.push
 // ---------- the print: drawn flat on the cone unrolled, so its letters sit undistorted on the curved wall ----------
 // A point on the wall at slant distance s from the apex and angle phi round the axis unrolls to
 // s * (sin(phi*SA), cos(phi*SA)). The lines of text follow the wall's level circles, which unroll to arcs round the apex.
-const FONT = '"RTR Burns", "TWK Burns", "Helvetica Neue", Helvetica, Arial, sans-serif';
-const PY0 = 1.85, PY1 = 3.6, PHI = 1.15;                   // the printed patch: heights, and half its angle round the front
+const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
+const PY0 = 1.6, PY1 = 3.95, PHI = 1.75;                    // the printed patch: heights, and half its angle round the front
 const slant = (y)=>(y - APEX)/CA;
 const S0 = slant(PY0), S1 = slant(PY1), TH = PHI*SA;
 const UX = S1*Math.sin(TH), UY0 = S0*Math.cos(TH), UY1 = S1;   // the patch's box in the unrolled plane
@@ -46,29 +45,34 @@ const PW = Math.ceil(2*UX*K), PH = Math.ceil((UY1 - UY0)*K);
 const PCan = document.createElement('canvas'); PCan.width = PW; PCan.height = PH;
 const printMap = new T.CanvasTexture(PCan); printMap.encoding = T.sRGBEncoding; printMap.anisotropy = 8;
 const toCanvas = (s, th)=>[(s*Math.sin(th) + UX)*K, (UY1 - s*Math.cos(th))*K];
-// write a line along the level circle at height y, centred on the front, letter by letter
-function arcText(x, str, y, size, weight, track = 0){
-  const s = slant(y);
-  x.font = `${weight} ${Math.round(size*K)}px ${FONT}`;
-  const w = [...str].map(ch=>x.measureText(ch).width/K + track*size);
-  const total = w.reduce((a, b)=>a + b, 0) - track*size;
-  let at = -total/2;
+// Write a line along the level circle round the wall, letter by letter, sized so it runs from arc length a to b
+// (inches round the wall from the front, + toward the handle), as measured off the reference image.
+// yMid is the height of the line's middle; rise is how far its baseline sits under that, in ems.
+// bold thickens Myriad Pro Regular's strokes by that many ems, for the heavy first line.
+function arcText(x, str, yMid, a, b, rise, bold = 0){
+  x.font = `400 ${K}px ${FONT}`;
+  const em = [...str].map(ch=>x.measureText(ch).width/K);
+  const size = (b - a)/em.reduce((p, q)=>p + q, 0);       // inches per em, so the line spans a to b
+  const s = slant(yMid - rise*size);
+  x.font = `400 ${Math.round(size*K)}px ${FONT}`;
+  x.lineWidth = bold*size*K; x.lineJoin = 'round'; x.strokeStyle = x.fillStyle;
+  let at = a;
   [...str].forEach((ch, i)=>{
-    const th = (at + w[i]/2)/s, [cx, cy] = toCanvas(s, th);
-    x.save(); x.translate(cx, cy); x.rotate(th); x.fillText(ch, 0, 0); x.restore();
-    at += w[i];
+    const w = em[i]*size, th = (at + w/2)/(s*SA), [cx, cy] = toCanvas(s, th*SA);
+    x.save(); x.translate(cx, cy); x.rotate(th*SA); x.fillText(ch, 0, 0); if (bold) x.strokeText(ch, 0, 0); x.restore();
+    at += w;
   });
 }
 function paintPrint(){
   const x = PCan.getContext('2d');
   x.clearRect(0, 0, PW, PH);
   x.fillStyle = '#232323'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  arcText(x, 'Please hold.', 2.84, .44, 200, -.035);
-  arcText(x, 'Your drink is important to us', 2.6, .148, 70, -.005);
+  arcText(x, 'Please hold.', 3.3, -1.62, 1.62, .33, .09);
+  arcText(x, 'Your drink is important to us', 2.74, -1.64, 1.68, .25);
   printMap.needsUpdate = true;
 }
 paintPrint();
-new FontFace('RTR Burns', 'url(/fonts/TWKBurns-VariableUpright.ttf)', { weight: '10 210' }).load()
+new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .then(f=>{ document.fonts.add(f); paintPrint(); }).catch(()=>{})
   .finally(()=>document.getElementById('mug-load')?.remove());
 
@@ -106,27 +110,28 @@ const mug = new T.Group(); tilt.add(mug);
 const body = mesh(new T.LatheGeometry(profile, 160), GLAZE, 'MugBody'); mug.add(body);
 const print = mesh(printGeometry(), PRINT, 'MugPrint'); print.renderOrder = 1; print.userData.noShadow = true; mug.add(print);
 
-// ---------- the handle: a big loop off the +x side, oval in section and flaring where it meets the wall ----------
-// it leaves the wall just under the rim, swings out and round, and comes back in low down the cone
-{ const wall = (y)=>new T.Vector2(rAt(y), y);
-  const top = wall(4.25), bot = wall(1.95);
-  const into = (p, d)=>new T.Vector3(p.x - N.x*d, p.y - N.y*d, 0);
-  const out = (p, d)=>new T.Vector3(p.x + N.x*d, p.y + N.y*d, 0);
+// ---------- the handle: a round loop off the +x side, even and round in section, after the reference ----------
+// It leaves the wall just under the rim, rises a little, rounds over and comes down roughly along the wall,
+// then turns back in to meet the cone at a slant about 2.3in lower. The path is laid out in the wall's own frame:
+// u up the wall from the lower join, v out from it (leaning a touch upward, as the reference's handle does).
+{ const T2 = new T.Vector2(SA, CA);                                   // up the wall
+  const OUT = new T.Vector2(CA, -SA).addScaledVector(T2, .06).normalize();
+  const HS = .78, TOPY = 1.85 + 2.98*CA;                     // the loop's scale; the top join stays just under the rim
+  const YB = TOPY - 2.98*HS*CA, base = new T.Vector2(rAt(YB), YB);
+  const at = (u, v)=>{ const p = base.clone().addScaledVector(T2, u*HS).addScaledVector(OUT, v*HS); return new T.Vector3(p.x, p.y, 0); };
   const curve = new T.CatmullRomCurve3([
-    into(top, .07), new T.Vector3(top.x + .28, top.y + .06, 0),
-    new T.Vector3(top.x + .85, 4.5, 0), new T.Vector3(top.x + 1.38, 4.22, 0), new T.Vector3(top.x + 1.56, 3.6, 0),
-    new T.Vector3(top.x + 1.34, 2.82, 0), new T.Vector3(bot.x + 1.1, 2.14, 0),
-    out(bot, .3), into(bot, .1),
-  ], false, 'centripetal');
-  const nS = 200, nR = 40, pos = [], idx = [];
+    [2.98, -.12], [3.06, .25], [3.14, .6], [3.13, .95], [2.98, 1.35], [2.66, 1.64], [2.18, 1.76],
+    [1.64, 1.68], [1.1, 1.45], [.68, 1.08], [.34, .62], [.08, .18], [-.02, -.12],
+  ].map(([u, v])=>at(u, v)), false, 'centripetal');
+  const len = curve.getLength();
+  const nS = 220, nR = 40, pos = [], idx = [];
   const P = new T.Vector3(), Tg = new T.Vector3(), Nm = new T.Vector3(), Z = new T.Vector3(0, 0, 1);
   for (let i = 0; i <= nS; i++){
     const t = i/nS; curve.getPointAt(t, P); curve.getTangentAt(t, Tg); Nm.crossVectors(Z, Tg).normalize();
-    // the section: .36in thick in the loop's plane, .56in wide across it; flaring out at both joins
-    const e = Math.min(t, 1 - t), flare = 1 + .45*Math.max(0, 1 - e/.09)**2;
-    const a = .18*flare, b = .28*(1 + (flare - 1)*.6);
+    // a round section .34in across all the way round, with only a small fillet where it meets the wall
+    const e = Math.min(t, 1 - t)*len, rr = .17*(1 + .4*Math.max(0, 1 - e/.4)**2);
     for (let k = 0; k <= nR; k++){ const q = k/nR*Math.PI*2;
-      pos.push(P.x + Nm.x*Math.cos(q)*a, P.y + Nm.y*Math.cos(q)*a, Math.sin(q)*b); }
+      pos.push(P.x + Nm.x*Math.cos(q)*rr, P.y + Nm.y*Math.cos(q)*rr, Math.sin(q)*rr); }
   }
   for (let i = 0; i < nS; i++) for (let k = 0; k < nR; k++){
     const a = i*(nR + 1) + k, b = a + nR + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }

@@ -14,13 +14,13 @@ function Mug() {
       <header>
         <a className="back" href="#shop">All objects</a>
         <Eyebrow n="12" kind="Coffee mug" />
-        <h1>Please Hold Mug</h1>
+        <h1>Please Hold</h1>
         <p>Please hold. Your call is important to us. A comfortable handle, and no flat bottom to put it down on.</p>
         <Spec rows={[["Matl", "CERAMIC"], ["Room", "KITCHEN"], ["Dim", "4″ x 5″"], ["No.", "RTR-KIT-02"]]} />
       </header>
 
       <section className="stage">
-        <div className="view" id="mug-view"><div className="load" id="mug-load">Loading model...</div><span className="hint">Click the mug to let go of it or pick it up, drag to turn, scroll to zoom</span><Frame fig="12" name="Please Hold Mug" /></div>
+        <div className="view" id="mug-view"><div className="load" id="mug-load">Loading model...</div><span className="hint">Click the mug to let go of it or pick it up, drag to turn, scroll to zoom</span><Frame fig="12" name="Please Hold" /></div>
       </section>
 
       <section className="ctrl">
