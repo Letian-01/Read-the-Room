@@ -49,15 +49,15 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const F = (w: number, px: number) => `${w} ${px}px 'TWK Burns', Helvetica, Arial, sans-serif`;
 
   // Composed like the v3 product tags, on white: a frame whose top and bottom rules run past it,
-  // R / T / R down both margins, a bold title with a light line under it, the items as the "drawing" with
-  // dimension lines, and a spec block (labels top-left, values right) beside a BRAND cell holding the logo.
+  // R / T / R down both margins, a bold title with a light line under it, the items as the "drawing",
+  // and a spec block (labels top-left, values right) beside a BRAND cell holding the logo.
   // Laid out on a 32px grid (28 cells wide, the same cell as the cart and checkout panels) and drawn at 3x,
   // so the saved PNG stays sharp when zoomed or printed. Rules sit on grid lines; text hangs its cap from a line
   // or stands its baseline on one (TWK Burns cap height .72em).
   const G = 32, W = 28 * G, lineH = 5 * G, TH = 3 * G, S = 3, CAP = 0.72;
   const FL = 2 * G, FR = W - 2 * G; // the frame
   const CL = 3 * G, CR = W - 3 * G; // title and subtitle, one cell inside it
-  const IL = 4 * G; // items, one cell further in for the vertical dimension line
+  const IL = CL; // items line up with the title
   const name = [ship.first, ship.last].filter(Boolean).join(" ");
   const place = [ship.city, ship.region].filter(Boolean).join(", ");
   const now = new Date();
@@ -92,11 +92,11 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   }
 
   // rows of cells: 2 margin, title 3 (cap hangs from line 3, stands on 5), subtitle one line each,
-  // a clear line, column heads, the items at 5 cells each, the horizontal dimension (2), a clear line,
+  // a clear line, column heads, the items at 5 cells each, a clear line,
   // the spec block at 2 cells a row, and 2 below the frame
   const itemsTop = (6 + subLines.length + 2) * G;
   const itemsEnd = itemsTop + rows.length * lineH;
-  const tableTop = itemsEnd + 3 * G;
+  const tableTop = itemsEnd + 2 * G;
   const FB = tableTop + specs.length * 2 * G; // frame bottom
   const H = FB + 2 * G;
 
@@ -205,20 +205,6 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
         if (code.modules.get(r, k)) x.fillRect(qx + off + k * cell, qy + off + r * cell, cell, cell);
   };
 
-  // a dimension line from (x0,y0) to (x1,y1) with the tags' slashed ends and short extension lines
-  const dim = (x0: number, y0: number, x1: number, y1: number) => {
-    x.strokeStyle = ink;
-    x.lineWidth = 0.75;
-    const vert = x0 === x1, e = G / 3, t = G / 5;
-    x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
-    [[x0, y0], [x1, y1]].forEach(([px, py]) => {
-      x.beginPath();
-      if (vert) { x.moveTo(px - e, py); x.lineTo(px + e, py); } else { x.moveTo(px, py - e); x.lineTo(px, py + e); }
-      x.moveTo(px - t, py + t); x.lineTo(px + t, py - t);
-      x.stroke();
-    });
-  };
-
   // items: column heads stand on the line above the first item, then 5-cell rows with a 3-cell picture one cell in.
   // The QR column is the last 3 cells; quantity right-aligns one cell to its left.
   const qrX = CR - TH, qtyR = qrX - G;
@@ -238,17 +224,6 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
     qr(item.id, qrX, y + G);
   });
   hline(itemsEnd, IL, CR);
-  // dimension lines, as on the tags: objects down the left of the list, items under it
-  if (rows.length) {
-    dim(CL, itemsTop, CL, itemsEnd);
-    x.save();
-    x.translate(CL - G / 2 + (CAP * 12) / 2, (itemsTop + itemsEnd) / 2);
-    x.rotate(-Math.PI / 2);
-    text(`${pad(rows.length)} OBJECTS`, 12, 0, 55, "center", ink, 0);
-    x.restore();
-    dim(IL, itemsEnd + G, CR, itemsEnd + G);
-    text(`${specs[3][1]} ITEMS`, 12, itemsEnd + 2 * G, 55, "center", ink, (IL + CR) / 2);
-  }
 
   // spec block: 2-cell rows across the left 15 cells, labels hang from each row's top line, values stand on its bottom line;
   // the BRAND cell beside it takes the rest of the frame, the logo standing on the frame's bottom line
