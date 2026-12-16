@@ -52,7 +52,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
 const rgb = Buffer.alloc(W*H*3), bump = Buffer.alloc(W*H);
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
   const i = y*W + x, hx = height[Math.min(W*H - 1, i + 1)] - height[Math.max(0, i - 1)], hy = height[Math.min(W*H - 1, i + W)] - height[Math.max(0, i - W)];
-  let v = .7 + tone[i]*.36 - (hx*.4 + hy)*.17;
+  let v = .8 + tone[i]*.3 - (hx*.4 + hy)*.15;
   // the long edges: a bright rim where the foil turns round the side, a shadow just inside it
   const e = Math.min(y, H - 1 - y); v += e < 8 ? .25*(1 - e/8) : e < 26 ? -.08*(1 - (e - 8)/18) : 0;
   // the tucks' edges: a thin dark fold line and a small sliver of white paper beside it
