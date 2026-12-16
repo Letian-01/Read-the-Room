@@ -36,7 +36,7 @@ for (let i = 1; i <= 12; i++){ const a = -A - i/12*(Math.PI/2 - A); profile.push
 // A point on the wall at slant distance s from the apex and angle phi round the axis unrolls to
 // s * (sin(phi*SA), cos(phi*SA)). The lines of text follow the wall's level circles, which unroll to arcs round the apex.
 const FONT = '"RTR Myriad", "Myriad Pro", Helvetica, Arial, sans-serif';
-const PY0 = 1.85, PY1 = 3.6, PHI = 1.4;                    // the printed patch: heights, and half its angle round the front
+const PY0 = 1.6, PY1 = 3.95, PHI = 1.75;                    // the printed patch: heights, and half its angle round the front
 const slant = (y)=>(y - APEX)/CA;
 const S0 = slant(PY0), S1 = slant(PY1), TH = PHI*SA;
 const UX = S1*Math.sin(TH), UY0 = S0*Math.cos(TH), UY1 = S1;   // the patch's box in the unrolled plane
@@ -67,8 +67,8 @@ function paintPrint(){
   const x = PCan.getContext('2d');
   x.clearRect(0, 0, PW, PH);
   x.fillStyle = '#232323'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  arcText(x, 'Please hold.', 3.22, -1.3, 1.3, .33, .09);
-  arcText(x, 'Your drink is important to us', 2.76, -1.13, 1.53, .25);
+  arcText(x, 'Please hold.', 3.3, -1.62, 1.62, .33, .09);
+  arcText(x, 'Your drink is important to us', 2.74, -1.64, 1.68, .25);
   printMap.needsUpdate = true;
 }
 paintPrint();

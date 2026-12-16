@@ -14,14 +14,19 @@ export const ZOOM: Record<string, number> = { switch: 0.72, doormat: 0.9, terms:
 export type ShopItem = { id: string; no: string; label: string; kind: string; line: string };
 
 // the rooms, colour coded as on the product tags; the room code sits in each catalogue no. (RTR-BED-01)
+// in the order the category bar lists them, and the order the shop shows its products in under All objects
 const ROOMS = [
-  { code: "KIT", label: "Kitchen" },
-  { code: "BED", label: "Bedroom" },
-  { code: "LIV", label: "Living room" },
   { code: "ENT", label: "Entry" },
+  { code: "LIV", label: "Living room" },
+  { code: "BED", label: "Bedroom" },
   { code: "OBJ", label: "Object" },
+  { code: "KIT", label: "Kitchen" },
 ] as const;
 const room = (p: ShopItem) => p.no.split("-")[1];
+// the products room by room in the category bar's order, and by catalogue no. within a room (ENT-01, ENT-02...)
+const ROOM_ORDER: readonly string[] = ROOMS.map((r) => r.code);
+const byRoom = (items: readonly ShopItem[]) =>
+  [...items].sort((a, b) => ROOM_ORDER.indexOf(room(a)) - ROOM_ORDER.indexOf(room(b)) || a.no.localeCompare(b.no));
 // the FLOORPLAN tab swaps the shop grid for the floorplan (Floorplan.tsx)
 const FLOOR = "FLOORPLAN";
 
@@ -148,7 +153,7 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
         )}
       {cat === FLOOR && <Floorplan items={items} />}
       <ul className="shop-grid" hidden={cat === FLOOR}>
-        {items.map((p, i) => (
+        {byRoom(items).map((p, i) => (
           <li key={p.id} hidden={cat !== null && room(p) !== cat}>
             <a href={`#${p.id}`} className="card">
               <span className="card-img">

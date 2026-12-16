@@ -165,7 +165,7 @@ const BY_NAME = {
   JarGlass: 'glass', CookieBanner: 'vinyl', Cookie: 'clay', ChocolateChip: 'clay',
   PhoneBody: 'plastic', PhoneTrim: 'plastic', PhoneCord: 'plastic', PhoneFeet: 'rubber', Chrome: 'metal', LetterPlate: 'satin',
   MugGlaze: 'ceramic', MugPrint: 'ceramic',
-  PodWhite: 'ceramic', PodCable: 'satin', PodGrille: 'darkmetal', PodWell: 'plastic',
+  PodWhite: 'ceramic', PodCable: 'satin', PodGrille: 'darkmetal', PodWell: 'plastic', PodPin: 'metal',
   GumCase: 'clearplastic', GumFoil: 'photofoil', GumFoilFront: 'stampfoil', GumFoilInk: 'foilink', GumPaper: 'paper', Gum: 'clay', GumPrint: 'clay', GumLabel: 'paper', GumInsert: 'board',
 };
 // a part printed from a texture sheet: the kind of the sheet cells its uvs fall in
