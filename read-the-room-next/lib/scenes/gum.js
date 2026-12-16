@@ -57,10 +57,10 @@ const rnd = (()=>{ let s = 7; return ()=>(s = (s*16807) % 2147483647)/2147483647
 function tex(c, rep){ const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
   if (rep){ t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1/rep, 1/rep); } return t; }
 
-// foil: the reference photo of a wrapped stick, straightened to a front view (public/textures/gum-foil.jpg,
-// 2400 x 600). Across it runs the stick's length, from its bottom end (left) to its top; down it, its width,
+// foil: an original texture drawn after the reference photo of a wrapped stick, as a front view (public/textures/gum-foil.jpg,
+// 2400 x 600, made by scripts/gum-foil.mjs). Across it runs the stick's length, from its bottom end (left) to its top; down it, its width,
 // from the -x side. Every stick has its own copy with its day's number printed on (see paintFoil); the
-// back panel takes a plain copy. A bump map made from the photo's emboss gives the foil its fine relief.
+// back panel takes a plain copy. A bump map of its emboss gives the foil its fine relief.
 const FOIL_W = 1024, FOIL_H = 256;
 const foilImg = new Image(); let foilReady = false;
 const foilMaps = Array.from({ length: N }, ()=>tex(canvas(FOIL_W, FOIL_H)));
