@@ -9,6 +9,7 @@
 // redrawn ones.
 import { asReal, realize, hiPoly } from './real';
 import { hiAtlas, text, roundRect, grain, loadFont } from './hiatlas';
+import { LOWMEM, MAX_TEXTURE } from './lowmem';
 
 // ---------- sharp prints ----------
 // each sheet's cells, and the material kind each part takes from the cells it uses
@@ -202,6 +203,21 @@ const STAGES = [
   [(s)=>s.getObjectByName('TellMeGum'), { unit: 1, ground: 0 }],
 ];
 
+// On phones: the renderer's own WebGL context, without multisampling, and reporting a smaller largest texture,
+// so three.js scales every bigger print down to it as it uploads (it reads that size once, as the renderer starts)
+function lowMemContext(opts){
+  if (opts.context) return opts;
+  const canvas = opts.canvas || document.createElement('canvas');
+  const attrs = { alpha: !!opts.alpha, depth: opts.depth !== false, stencil: opts.stencil !== false, antialias: false,
+    premultipliedAlpha: opts.premultipliedAlpha !== false, preserveDrawingBuffer: !!opts.preserveDrawingBuffer,
+    powerPreference: opts.powerPreference || 'default', failIfMajorPerformanceCaveat: !!opts.failIfMajorPerformanceCaveat };
+  const gl = canvas.getContext('webgl2', attrs) || canvas.getContext('webgl', attrs);
+  if (!gl) return { ...opts, antialias: false };
+  const get = gl.getParameter.bind(gl);
+  gl.getParameter = (p)=>p === gl.MAX_TEXTURE_SIZE ? Math.min(get(p), MAX_TEXTURE) : get(p);
+  return { ...opts, canvas, context: gl, antialias: false };
+}
+
 export function studioT(THREE){
   class TextureLoader extends THREE.TextureLoader {
     load(url, ...rest){ const p = PRINTS[url]; return p ? p(THREE) : super.load(url, ...rest); }
@@ -253,9 +269,17 @@ export function studioT(THREE){
 
   // (three.js sets render on each renderer in its constructor, so wrap it there)
   class WebGLRenderer extends THREE.WebGLRenderer {
-    constructor(...args){ super(...args); const render = this.render, setPixelRatio = this.setPixelRatio;
+    constructor(opts = {}, ...rest){
+      // on phones, no multisampling (it multiplies every canvas's memory) and textures at most MAX_TEXTURE (see lowmem.js)
+      super(LOWMEM ? lowMemContext(opts) : opts, ...rest); const render = this.render, setPixelRatio = this.setPixelRatio;
       // a canvas marked data-hires (the welcome page's product) renders at that many times its usual resolution
-      this.setPixelRatio = (v)=>setPixelRatio.call(this, v*(Number(this.domElement.dataset.hires) || 1));
+      this.setPixelRatio = (v)=>{
+        const hi = Number(this.domElement.dataset.hires) || 1;
+        let r = v*hi;
+        // on phones: the shop cards' off-screen canvases at 1.5x, the product on stage (or on the welcome page) at most 2x
+        if (LOWMEM) r = Math.min(r, hi === 1 && this.domElement.closest('.prod.offstage') ? 1.5 : 2);
+        return setPixelRatio.call(this, r);
+      };
       this.render = (scene, cam)=>{
         const st = scene && scene.isScene ? prepare(this, scene) : null;
         if (st){

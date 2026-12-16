@@ -1,4 +1,5 @@
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { SHADOW_SIZE } from './lowmem';
 // The studio-real material layer. Every model keeps its geometry, colours and prints; only the
 // surfaces change: physically based materials (MeshPhysicalMaterial) lit by real
 // lights and a studio environment, so metal and glass reflect, paint and plastic catch highlights,
@@ -237,7 +238,7 @@ export function realize(T, renderer, scene, { unit = 1, ground = 0, wall = null,
     sun.castShadow = true; sun.target.position.copy(c); scene.add(sun.target);
     const dir = sun.position.clone().sub(c).normalize(); sun.position.copy(c).addScaledVector(dir, r*3);
     const sc = sun.shadow.camera; sc.left = sc.bottom = -r*1.15; sc.right = sc.top = r*1.15; sc.near = r*.5; sc.far = r*6; sc.updateProjectionMatrix();
-    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = r*.004; sun.shadow.radius = 4;
+    sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE); sun.shadow.bias = -.0004; sun.shadow.normalBias = r*.004; sun.shadow.radius = 4;
   }
 
   const mats = new Set();
