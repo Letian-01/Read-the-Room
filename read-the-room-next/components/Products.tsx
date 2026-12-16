@@ -29,7 +29,7 @@ const TABS = [
   { id: "doormat", no: "RTR-ENT-03", label: "2-Factor", kind: "Doormat", line: "Plush mat with a text CAPTCHA" },
   { id: "terms", no: "RTR-ENT-01", label: "Come In!", kind: "Doormat", line: "Plush mat with terms and conditions" },
   { id: "pillow", no: "RTR-BED-01", label: "Sleep on it", kind: "Pillowcase", line: "Cotton case embroidered with thought bubbles" },
-  { id: "scales", no: "RTR-BED-01 B", label: "Pros & Cons", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
+  { id: "scales", no: "RTR-BED-03", label: "Pros & Cons", kind: "Pillowcase", line: "Cotton case embroidered with a pros and cons scale" },
   { id: "mailbox", no: "RTR-ENT-02", label: "New Mail", kind: "Mailbox", line: "Post mailbox with an unsubscribe geocache" },
   { id: "umbrella", no: "RTR-OBJ-03", label: "Forecast Umbrella", kind: "Umbrella", line: "White umbrella with the forecast printed underneath" },
   { id: "cookiejar", no: "RTR-KIT-01", label: "Accept Cookie Jar", kind: "Cookie jar", line: "Glass jar of cookies with a consent banner on the lid" },

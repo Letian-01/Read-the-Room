@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { useThree } from "./useThree";
 import { Frame, Spec } from "./Sheet";
+import WhatsIncluded from "./WhatsIncluded";
 import { initScalePillow } from "@/lib/scenes/pillow";
 
 // Markup is static: the scene script owns this DOM after mount, so the
@@ -16,17 +17,18 @@ function ScalePillow() {
         <h1>Pros &amp; Cons</h1>
         <p className="kind">Pillowcase</p>
         <p>Pillowcase with all of pros and cons from the day.</p>
-        <Spec rows={[["Matl", "SILK"], ["Room", "BEDROOM"], ["Dim", "20\u2033 x 30\u2033"], ["No.", "RTR-BED-01 B"]]} />
+        <Spec rows={[["Matl", "SILK"], ["Room", "BEDROOM"], ["Dim", "20\u2033 x 30\u2033"], ["No.", "RTR-BED-03"]]} />
       </header>
 
       <section className="stage">
-        <div className="view" id="scales-view"><div className="load" id="scales-load">Loading model...</div><span className="hint">Drag to turn, scroll to zoom<br />Command drag to move</span><Frame no="RTR-BED-01 B" /></div>
+        <div className="view" id="scales-view"><div className="load" id="scales-load">Loading model...</div><span className="hint">Drag to turn, scroll to zoom<br />Command drag to move</span><Frame no="RTR-BED-03" /></div>
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>Show</b><button data-m="pillow" aria-pressed="true">Pillowcase</button><button data-m="sleep" aria-pressed="false">Sleep on it</button></div>
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="top">Top</button><button data-v="edge">Edge</button><button data-v="close">Close-up</button></div>
+        <div className="grp"><b>Interaction</b><button data-m="pillow" aria-pressed="true">Pillowcase</button><button data-m="sleep" aria-pressed="false">Sleep on it</button></div>
       </section>
+
+      <WhatsIncluded id="scales" name="Pros & Cons" />
     </>
   );
 }

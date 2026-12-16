@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { useThree } from "./useThree";
 import { Frame, Spec } from "./Sheet";
+import WhatsIncluded from "./WhatsIncluded";
 import { initPillow } from "@/lib/scenes/pillow";
 
 // Markup is static: the scene script owns this DOM after mount, so the
@@ -24,9 +25,10 @@ function Pillow() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>Show</b><button data-m="pillow" aria-pressed="true">Pillowcase</button><button data-m="sleep" aria-pressed="false">Sleep on it</button></div>
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="top">Top</button><button data-v="edge">Edge</button><button data-v="close">Close-up</button></div>
+        <div className="grp"><b>Interaction</b><button data-m="pillow" aria-pressed="true">Pillowcase</button><button data-m="sleep" aria-pressed="false">Sleep on it</button></div>
       </section>
+
+      <WhatsIncluded id="pillow" name="Sleep on it" />
     </>
   );
 }

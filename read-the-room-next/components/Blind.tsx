@@ -28,7 +28,7 @@ function Blind() {
         <div className="grp"><b>Interaction</b><button data-t="80" aria-pressed="true">Side A</button><button data-t="-80">Side B</button></div>
       </section>
 
-      <WhatsIncluded />
+      <WhatsIncluded id="blind" name="Read Between the Blinds" />
 
     </>
   );

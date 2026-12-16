@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { useThree } from "./useThree";
 import { Frame, Spec } from "./Sheet";
+import WhatsIncluded from "./WhatsIncluded";
 import { initUmbrella } from "@/lib/scenes/umbrella";
 
 // Markup is static: the scene script owns this DOM after mount, so the
@@ -24,9 +25,10 @@ function Umbrella() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="under">Underneath</button><button data-v="top">Top</button><button data-v="side">Side</button><button data-v="handle">Handle</button></div>
-        <div className="grp"><b>Show</b><button id="umbrella-open" aria-pressed="true">Open</button></div>
+        <div className="grp"><b>Interaction</b><button id="umbrella-open" aria-pressed="true">Open</button></div>
       </section>
+
+      <WhatsIncluded id="umbrella" name="Forecast Umbrella" />
     </>
   );
 }

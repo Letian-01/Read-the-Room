@@ -50,28 +50,16 @@ paintBanner();
 new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load().then(f=>{ document.fonts.add(f); paintBanner(); }).catch(()=>{})
   .finally(()=>document.getElementById('cookiejar-load')?.remove());
 
-// ---------- the cookie print: golden dough, darker baked edge, cracks, crumbs and chips ----------
+// ---------- the cookie print: dough, darker baked edge, cracks, crumbs and chips ----------
+// Blue cookies (Letian, 2026-12-16), in the palette's two blues only and solid: flat blue #3a69a3 dough
+// with sky #6da0c6 chips.
 const CCan = canvas(512, 512), cookieMap = smoothTex(new T.CanvasTexture(CCan));
 { const x = CCan.getContext('2d'), c = 256;
-  const g = x.createRadialGradient(c, c, 20, c, c, 256);
-  g.addColorStop(0, '#f0c47e'); g.addColorStop(.5, '#e6b26a'); g.addColorStop(.8, '#d4954c'); g.addColorStop(1, '#b8732f');
-  x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-  // mottled bake: soft lighter and darker blotches
-  for (let i = 0; i < 260; i++){ const r = 6 + rnd()*26; x.fillStyle = rnd() < .5 ? `rgba(245,215,160,${rnd()*.18})` : `rgba(150,90,40,${rnd()*.14})`;
-    x.beginPath(); x.ellipse(rnd()*512, rnd()*512, r, r*(.5 + rnd()*.5), rnd()*3, 0, 7); x.fill(); }
-  // cracks across the top, lighter dough showing inside
-  for (let i = 0; i < 14; i++){ let px = c + (rnd() - .5)*300, py = c + (rnd() - .5)*300, a = rnd()*7;
-    x.lineCap = 'round';
-    for (let k = 0; k < 6; k++){ const nx = px + Math.cos(a)*(10 + rnd()*18), ny = py + Math.sin(a)*(10 + rnd()*18);
-      x.strokeStyle = 'rgba(120,70,30,.5)'; x.lineWidth = 3 + rnd()*3; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke();
-      x.strokeStyle = 'rgba(240,205,150,.45)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px + 1.5, py + 1.5); x.lineTo(nx + 1.5, ny + 1.5); x.stroke();
-      px = nx; py = ny; a += (rnd() - .5)*1.4; } }
-  // crumbs and sugar
-  for (let i = 0; i < 2600; i++){ x.fillStyle = rnd() < .5 ? `rgba(255,235,190,${rnd()*.35})` : `rgba(110,60,25,${rnd()*.3})`; const d = 1 + rnd()*2.5; x.fillRect(rnd()*512, rnd()*512, d, d); }
-  // flat chips melted into the dough
+  // solid dough: one flat blue, no mottling, cracks or crumbs to show through
+  x.fillStyle = '#3a69a3'; x.fillRect(0, 0, 512, 512);
+  // flat chips melted into the dough, in the lighter blue
   for (let i = 0; i < 22; i++){ const a = rnd()*7, r = Math.sqrt(rnd())*215, cx = c + Math.cos(a)*r, cy = c + Math.sin(a)*r, s = 7 + rnd()*12;
-    x.fillStyle = '#3b2216'; x.beginPath(); for (let k = 0; k < 8; k++){ const b = k/8*7, q = s*(.7 + rnd()*.4); x.lineTo(cx + Math.cos(b)*q, cy + Math.sin(b)*q); } x.fill();
-    x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(cx - s*.3, cy - s*.3, s*.3, 0, 7); x.fill(); }
+    x.fillStyle = '#6da0c6'; x.beginPath(); for (let k = 0; k < 8; k++){ const b = k/8*7, q = s*(.7 + rnd()*.4); x.lineTo(cx + Math.cos(b)*q, cy + Math.sin(b)*q); } x.fill(); }
   cookieMap.needsUpdate = true; }
 
 // ---------- materials (the studio layer gives each its physical twin, by name) ----------
@@ -102,7 +90,7 @@ const LID = matte(T, 0xf4f4f2, .1, { name: 'WhitePlastic' });
 const LID2 = matte(T, 0xe2e2df, .1, { name: 'WhitePlastic' });
 const BANNER = pixelMat(T, { map: bannerMap, tex: [BW/8, BH/8], lo: .85, levels: 6, name: 'CookieBanner' });
 const DOUGH = pixelMat(T, { map: cookieMap, vertexColors: true, cell: .06, lo: .6, name: 'Cookie' });
-const CHIP = matte(T, 0x26130a, .04, { name: 'ChocolateChip' });
+const CHIP = matte(T, 0x6da0c6, .04, { name: 'ChocolateChip' });
 
 // ---------- scene ----------
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -238,7 +226,7 @@ function cookieGeo(){
       let y = h*TH;
       if (h > .25) for (const [bx, bz, br, bh] of bump){ const d = Math.hypot(x - bx, z - bz)/br; if (d < 1) y += bh*TH*(1 - d*d)**2*(1 - t); }
       if (h > .1) y += (rnd() - .5)*.025;
-      pos.push(x, y, z); const c = shade*(.94 + rnd()*.06); col.push(c, c*.98, c*.95); uv.push(x/(2.1*R) + .5, z/(2.1*R) + .5);
+      pos.push(x, y, z); const c = shade*(.94 + rnd()*.06); col.push(c, c, c); uv.push(x/(2.1*R) + .5, z/(2.1*R) + .5);
     }
   }
   for (let s = 0; s < S; s++) for (let k = 0; k < P - 1; k++){ const a = s*P + k, b = ((s + 1) % S)*P + k; idx.push(a, a + 1, b, b, a + 1, b + 1); }
@@ -267,19 +255,32 @@ const grad = (p)=>{ const h = .01, f = (x, y, z)=>F(x - C.x, y - C.y, z - C.z, I
   return new T.Vector3(f(p.x + h, p.y, p.z) - f(p.x - h, p.y, p.z), f(p.x, p.y + h, p.z) - f(p.x, p.y - h, p.z), f(p.x, p.y, p.z + h) - f(p.x, p.y, p.z - h)).normalize(); };
 const UP = new T.Vector3(0, 1, 0);
 const placed = [];
-for (let tries = 0; tries < 9000 && placed.length < 90; tries++){
+// No cookie may pass through another (Letian, 2026-12-16: cookies cutting into each other, with the
+// chips of the ones behind poking out of the ones in front, made them look see-through). A cookie is
+// a disc R across and from -.3 TH to TH (plus the chips) high; points over each one must stay out of
+// every other.
+const SAMPLE = [];
+for (const y of [-.28*TH, .35*TH, .9*TH]) { SAMPLE.push(new T.Vector3(0, y, 0));
+  for (const t of [.5, .97]) for (let i = 0; i < 10; i++) SAMPLE.push(new T.Vector3(Math.cos(i/10*Math.PI*2 + t)*t*R, y*(t > .9 ? .5 : 1), Math.sin(i/10*Math.PI*2 + t)*t*R)); }
+const QI = new T.Quaternion(), V3 = new T.Vector3();
+const inside = (w, o)=>{ V3.copy(w).sub(o.p).applyQuaternion(QI.copy(o.q).invert());
+  return Math.hypot(V3.x, V3.z) < R*.99 && V3.y > -.3*TH && V3.y < TH + .04; };
+const pts = (p, q)=>SAMPLE.map(v=>v.clone().applyQuaternion(q).add(p));
+const clear = (p, q)=>{ const mine = pts(p, q), me = { p, q };
+  return placed.every(o=>o.p.distanceTo(p) > 2*R + TH || (!mine.some(w=>inside(w, o)) && !o.pts.some(w=>inside(w, me)))); };
+const T0 = performance.now();
+for (let tries = 0; tries < 60000 && placed.length < 90 && performance.now() - T0 < 700; tries++){
   const p = new T.Vector3(C.x + (rnd()*2 - 1)*HL, FLOOR + .3 + rnd()*(FILL_TOP - FLOOR - .3), C.z + (rnd()*2 - 1)*RB);
   const f = F(p.x - C.x, p.y - C.y, p.z - C.z, IN); if (f > .9) continue;
   let up;
   if (f > .3 && p.y > FLOOR + 1.2) up = grad(p).lerp(new T.Vector3(rnd() - .5, rnd() - .5, rnd() - .5), .35).normalize();    // against the glass
   else up = new T.Vector3(rnd() - .5, 1.4 + rnd(), rnd() - .5).normalize();                                                  // lying down
   const q = new T.Quaternion().setFromUnitVectors(UP, up).multiply(new T.Quaternion().setFromAxisAngle(UP, rnd()*7));
-  if (!fits(p, q)) continue;
-  // slide it out until it rests on the glass, or down onto the floor
+  if (!fits(p, q) || !clear(p, q)) continue;
+  // slide it out until it rests on the glass, or drop it until it lands on the floor or the cookies below
   const dir = f > .3 ? grad(p) : new T.Vector3(0, -1, 0);
-  for (let k = 0; k < 30; k++){ const n = p.clone().addScaledVector(dir, .05); if (!fits(n, q)) break; p.copy(n); }
-  if (placed.some(o=>o.p.distanceTo(p) < 1.05)) continue;
-  placed.push({ p, q, kind: placed.length % KINDS });
+  for (let k = 0; k < 60; k++){ const n = p.clone().addScaledVector(dir, .06); if (!fits(n, q) || !clear(n, q)) break; p.copy(n); }
+  placed.push({ p, q, pts: pts(p, q), kind: placed.length % KINDS });
 }
 // the essentials: the few lying lowest, which stay when the rest are rejected
 const byHeight = [...placed].sort((a, b)=>a.p.y - b.p.y);

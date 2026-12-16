@@ -33,14 +33,14 @@ function Field({ name, label, wide, ...rest }: { name: string; label: string; wi
   return (
     <label className={wide ? "fld wide" : "fld"}>
       <span>{label}</span>
-      <input name={name} placeholder=" " {...rest} />
+      <input name={name} placeholder={rest.required ? "Required" : "Optional"} {...rest} />
     </label>
   );
 }
 
 // ---------- the receipt: drawn on a canvas in the house style, previewed, then saved as a PNG ----------
 type Receipt = { url: string; file: string };
-async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, delivery: string): Promise<Receipt> {
+async function drawReceipt(rows: { item: CartItem }[], ship: Ship, delivery: string): Promise<Receipt> {
   await document.fonts.load("40px 'TWK Burns'").catch(() => {});
   const css = getComputedStyle(document.documentElement);
   const ink = css.getPropertyValue("--c-ink").trim() || "#333333";
@@ -65,7 +65,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   const specs: [string, string][] = [
     ["RECEIPT", no],
     ["DATE", now.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })],
-    ["ITEMS", pad(rows.reduce((n, r) => n + r.qty, 0))],
+    ["ITEMS", pad(rows.length)],
     ["DELIVERY", DELIVERY.find((d) => d.id === delivery)?.label ?? "Standard"],
     ...(name || place ? ([["SHIP TO", [name, place].filter(Boolean).join(" / ")]] as [string, string][]) : []),
   ];
@@ -204,21 +204,19 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   };
 
   // items: column heads stand on the line above the first item, then 5-cell rows with a 3-cell picture one cell in.
-  // The QR column is the last 3 cells; quantity right-aligns one cell to its left.
-  const qrX = CR - TH, qtyR = qrX - G;
+  // The QR column is the last 3 cells. One of each object, so there is no quantity column.
+  const qrX = CR - TH;
   text("ITEM", 12, itemsTop - G, 90, "left", ink, IL);
-  text("QTY", 12, itemsTop - G, 90, "right", ink, qtyR);
   text("SCAN", 12, itemsTop - G, 90, "right");
-  rows.forEach(({ item, qty }, i) => {
+  rows.forEach(({ item }, i) => {
     const y = itemsTop + i * lineH;
     hline(y, IL, CR);
     thumb(thumbs[i], item.no, IL, y + G);
     const tx = IL + TH + G;
-    const np = fit(item.label, 26, 150, qtyR - 2 * G - tx);
+    const np = fit(item.label, 26, 150, qrX - G - tx);
     text(item.label, np, y + G + CAP * np, 150, "left", ink, tx); // hangs from the picture's top line
     text(item.kind, 17, y + 3 * G, 35, "left", ink, tx);
     text(item.no, 13, y + 4 * G, 70, "left", blue, tx); // stands on the picture's bottom line
-    text(pad(qty), 40, y + G + CAP * 40, 25, "right", ink, qtyR);
     qr(item.id, qrX, y + G);
   });
   hline(itemsEnd, IL, CR);
@@ -316,7 +314,7 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
               <Field name="email" label="Email" type="email" autoComplete="email" required />
               <Field name="phone" label="Phone" type="tel" autoComplete="tel" />
               <Field name="address" label="Address" autoComplete="address-line1" required wide />
-              <Field name="apt" label="Apt, suite (optional)" autoComplete="address-line2" wide />
+              <Field name="apt" label="Apt, suite" autoComplete="address-line2" wide />
               <Field name="city" label="City" autoComplete="address-level2" required />
               <Field name="region" label="State / Region" autoComplete="address-level1" />
               <Field name="zip" label="Postcode" autoComplete="postal-code" required />
@@ -351,10 +349,6 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
       </div>
 
       <aside className="co-side" aria-label="In your cart">
-        <div className="eyebrow">
-          <span>{pad(count)}</span>
-          <span>Items</span>
-        </div>
         <h2>In your cart</h2>
         {rows.length === 0 ? (
           <p className="cart-empty">
@@ -362,7 +356,7 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
           </p>
         ) : (
           <ul className="cart-list">
-            {rows.map(({ id, qty, item }) => (
+            {rows.map(({ id, item }) => (
               <li key={id}>
                 <a className="cart-thumb" href={`#${id}`} style={tagStyle(item.no)} aria-label={`Open ${item.label}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -376,10 +370,6 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
                       <dt>No.</dt>
                       <dd>{item.no}</dd>
                     </div>
-                    <div>
-                      <dt>Qty</dt>
-                      <dd>{pad(qty)}</dd>
-                    </div>
                   </dl>
                 </div>
               </li>
@@ -387,10 +377,6 @@ export default function Checkout({ items, active }: { items: readonly CartItem[]
           </ul>
         )}
         <dl className="spec co-total">
-          <div>
-            <dt>Objects</dt>
-            <dd>{pad(rows.length)}</dd>
-          </div>
           <div>
             <dt>Items</dt>
             <dd>{pad(count)}</dd>

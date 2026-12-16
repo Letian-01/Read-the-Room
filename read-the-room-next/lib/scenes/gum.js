@@ -1,5 +1,5 @@
 // Tell Me! (RTR-OBJ-02): a pack of chewing gum that is an advent calendar. A clear flip-top case holds
-// 24 sticks in foil, numbered 1 to 24 for the days of December, behind a white card printed "Tell Me Gum",
+// 24 sticks in foil, numbered 1 to 24 for the days of December, behind a plain white card (Letian took its "Tell Me Gum" print off, 2026-12-16),
 // after the user's reference image. Each stick has a short, fortune-cookie kind of good word printed on
 // the gum itself. Click a stick and it is pulled up out of the pack, turned to face you, and its
 // wrapper unfolds (silver foil outside, white paper inside) to show the gum and what it says.
@@ -145,8 +145,6 @@ function paintCard(){
   const x = cardCan.getContext('2d'), w = cardCan.width, h = cardCan.height;
   x.fillStyle = '#f6f6f4'; x.fillRect(0, 0, w, h);
   for (let i = 0; i < 6000; i++){ const k = 228 + rnd()*25 | 0; x.fillStyle = `rgba(${k},${k},${k},.3)`; x.fillRect(rnd()*w, rnd()*h, 2, 2); }
-  x.fillStyle = '#1e1e1e'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.font = `400 ${.42*CP}px ${FONT}`; x.fillText('Tell Me Gum', w*.56, h*.82);
   cardMap.needsUpdate = true;
 }
 

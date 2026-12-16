@@ -3,8 +3,8 @@
 // The cart: a button for the shop bar, an Add to cart block for each product
 // page, and the overlay panel that slides over the page, drawn like a product tag.
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { cart, useCart } from "./cartStore";
+import { useEffect, useRef, type CSSProperties } from "react";
+import { cart, useCart, MAX_ITEMS } from "./cartStore";
 
 export type CartItem = { id: string; label: string; kind: string; no: string };
 
@@ -29,30 +29,14 @@ export function CartButton() {
 }
 
 export function AddToCart({ id }: { id: string }) {
-  const { lines, count } = useCart();
-  const [added, setAdded] = useState(false);
-  const inCart = lines.find((l) => l.id === id)?.qty ?? 0;
-  useEffect(() => {
-    if (!added) return;
-    const t = setTimeout(() => setAdded(false), 1600);
-    return () => clearTimeout(t);
-  }, [added]);
+  const { lines, full } = useCart();
+  const inCart = lines.some((l) => l.id === id);
+  // one of each object, five objects in all: once added the button stays "Added to cart"
+  const label = inCart ? "Added to cart" : full ? `Cart full, ${MAX_ITEMS} max` : "Add to cart";
   return (
     <section className="buy" aria-label="Buy">
-      <button
-        type="button"
-        className="buy-add"
-        aria-pressed={added}
-        onClick={() => {
-          cart.add(id);
-          setAdded(true);
-        }}
-      >
-        {added ? "Added to cart" : "Add to cart"}
-      </button>
-      <button type="button" className="buy-view" onClick={() => cart.open(true)} aria-haspopup="dialog">
-        <span>{inCart ? `${pad(inCart)} in cart` : "Cart"}</span>
-        <span>{pad(count)} items</span>
+      <button type="button" className="buy-add" aria-pressed={inCart} disabled={inCart || full} onClick={() => cart.add(id)}>
+        {label}
       </button>
     </section>
   );
@@ -92,10 +76,6 @@ export function CartPanel({ items }: { items: readonly CartItem[] }) {
       <div className="cart-scrim" onClick={() => cart.open(false)} />
       <aside className="cart" role="dialog" aria-modal="true" aria-labelledby="cart-title" inert={!open}>
         <header className="cart-head">
-          <div className="eyebrow">
-            <span>{pad(count)}</span>
-            <span>Items</span>
-          </div>
           <h2 id="cart-title">Cart</h2>
           <button type="button" className="cart-close" ref={close} onClick={() => cart.open(false)}>
             Close
@@ -106,7 +86,7 @@ export function CartPanel({ items }: { items: readonly CartItem[] }) {
           <p className="cart-empty">Your cart is empty. Pick an object and add it from its page.</p>
         ) : (
           <ul className="cart-list">
-            {rows.map(({ id, qty, item }) => (
+            {rows.map(({ id, item }) => (
               <li key={id}>
                 <a className="cart-thumb" href={`#${id}`} style={tagStyle(item!.no)} aria-label={`Open ${item!.label}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -122,14 +102,7 @@ export function CartPanel({ items }: { items: readonly CartItem[] }) {
                     </div>
                   </dl>
                   <div className="cart-qty">
-                    <button type="button" onClick={() => cart.setQty(id, qty - 1)} aria-label={`One fewer ${item!.label}`}>
-                      &minus;
-                    </button>
-                    <output aria-label="Quantity">{pad(qty)}</output>
-                    <button type="button" onClick={() => cart.setQty(id, qty + 1)} aria-label={`One more ${item!.label}`}>
-                      +
-                    </button>
-                    <button type="button" className="cart-remove" onClick={() => cart.setQty(id, 0)}>
+                    <button type="button" className="cart-remove" onClick={() => cart.remove(id)} aria-label={`Remove ${item!.label}`}>
                       Remove
                     </button>
                   </div>
@@ -141,10 +114,6 @@ export function CartPanel({ items }: { items: readonly CartItem[] }) {
 
         <footer className="cart-foot">
           <dl className="spec">
-            <div>
-              <dt>Objects</dt>
-              <dd>{pad(rows.length)}</dd>
-            </div>
             <div>
               <dt>Items</dt>
               <dd>{pad(count)}</dd>

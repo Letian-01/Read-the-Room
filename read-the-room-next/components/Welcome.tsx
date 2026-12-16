@@ -58,6 +58,8 @@ const BOX: Record<string, [number, number, number, number, number]> = {
 const MASS = 0.9; // the size every product aims for: the geometric mean of its outline's width and height
 const MAX_H = 0.92; // but never taller than this, so the top and bottom keep some room
 const MAX_W = 0.9; // nor wider than this share of the stage's width (narrow screens)
+// small objects read too big blown up to the same mass as the rest: scale these down on the welcome stage
+const SIZE: Record<string, number> = { mug: 0.8, pods: 0.72 };
 const OPTICAL_Y = 0.48; // a touch above the middle, where the eye takes the centre to be
 
 // which half turn a product shows for, from the angle it came in at: 0 for 0–180°, 1 for 180–360°
@@ -71,7 +73,7 @@ function drawProduct(x: CanvasRenderingContext2D, id: string, w: number, h: numb
   if (!src || !src.width || !src.height) return false;
   const s = (Math.min(src.width, src.height) * (ZOOM[id] ?? 1) * OFFSTAGE_ZOOM) / 0.88; // the shop-card crop
   const [bw, bh, cx0, cx1, cy] = BOX[id] ?? [1, 1, 0.5, 0.5, 0.5];
-  const k = Math.min(MASS / Math.sqrt(bw * bh), MAX_H / bh, (MAX_W * w) / h / bw);
+  const k = Math.min(MASS / Math.sqrt(bw * bh), MAX_H / bh, (MAX_W * w) / h / bw) * (SIZE[id] ?? 1);
   const c = s / k; // source pixels per stage height
   const sw = (c * w) / h;
   const cx = src.width / 2 + ((half ? cx1 : cx0) - 0.5) * s;

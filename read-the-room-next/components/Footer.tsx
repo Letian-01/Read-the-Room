@@ -1,5 +1,5 @@
 // The site footer, at the foot of every page: half a screen tall, drawn like one of the product tags
-// (a coloured ground on a square grid, a title block of MATL / ROOM / DIM / NO. cells).
+// (a coloured ground on a square grid, a title block of MATL / ROOM / NO. / DES cells).
 // Animation: once it is in view, each time the R's door opens the letters turn to the other colours one by one
 // (each slides out to the left and slides back into its place in the new colour) and hold them, and the products run past underneath on their tag colours.
 // With reduced motion everything simply shows, still.
@@ -162,12 +162,12 @@ export default function Footer({ items }: { items: readonly Item[] }) {
             <dd>Every room</dd>
           </div>
           <div>
-            <dt>Dim</dt>
-            <dd>Live 3D</dd>
+            <dt>No.</dt>
+            <dd>RTR-WEB-00</dd>
           </div>
           <div>
-            <dt>No.</dt>
-            <dd>{items.length} objects</dd>
+            <dt>Des</dt>
+            <dd>CAR/REIGH/LETIAN</dd>
           </div>
         </dl>
 

@@ -14,7 +14,7 @@
 
 /* scroll on to the shop */
 .wl-down{justify-self:stretch;display:flex;justify-content:space-between;align-items:center;min-height:0;height:auto;margin:0;padding:12px 0 20px;
-  border:0;border-top:1px solid var(--rule);background:none;font:55 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+  border:0;background:none;font:55 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
 .wl-down::after{content:"\2193";font-size:15px;letter-spacing:0;transition:transform .25s}
 .wl-down:hover{background:none;color:var(--blue)}
 @media (hover:hover){.wl-down:hover::after{transform:translateY(3px)}}

@@ -1,6 +1,6 @@
 /* ---------- footer: the site's own product tag, half a screen tall ----------
    Paper ground (ink in dark mode, so the blue logo always reads) on a square grid of --u cells, opened by a 1px rule like the rest;
-   the logo set large in its own colours (logo.ai), a MATL / ROOM / DIM / NO. title block, and the products running past
+   the logo set large in its own colours (logo.ai), a MATL / ROOM / NO. / DES title block, and the products running past
    on their own tag colours. */
 .ft{container-type:inline-size;background:light-dark(var(--c-paper),var(--c-ink));color:light-dark(var(--c-ink),var(--c-paper));
   border-top:1px solid currentColor;transition:background-color .45s,color .45s;overflow-x:clip; /* clips the grid's run-out at the screen edges */
@@ -41,7 +41,7 @@
 .ft-block div:nth-child(odd){border-right:1px solid currentColor}
 .ft-block div:nth-child(-n+2){border-bottom:1px solid currentColor}
 .ft-block dt{font:130 9.5px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase}
-.ft-block dd{margin:0;font:25 clamp(17px,1.5vw,24px)/1.1 var(--sans);text-align:right}
+.ft-block dd{margin:0;font:25 clamp(17px,1.5vw,24px)/1.1 var(--sans);text-align:right;text-transform:uppercase}
 
 /* the bottom line */
 .ft-base{grid-area:base;display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;padding:14px 0 20px;font:55 11px var(--sans);letter-spacing:.08em;text-transform:uppercase}
@@ -84,6 +84,8 @@
   .ft-in{--lw:min(calc(26 * var(--u)),round(down,var(--cw),var(--u)));grid-template-columns:var(--lw);
     grid-template-rows:calc(round(up,var(--lw) / 2.3557,var(--u)) + var(--u)) auto auto}
   .ft-block{margin-top:-1px}
+  /* the longest value (CAR/REIGH/LETIAN) must fit its cell on a phone */
+  .ft-block dd{font-size:min(17px,3.3vw)}
 }
 
 /* ---------- the animation ----------

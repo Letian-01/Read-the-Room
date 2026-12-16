@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { useThree } from "./useThree";
 import { Frame, Spec } from "./Sheet";
+import WhatsIncluded from "./WhatsIncluded";
 import { initSwitch } from "@/lib/scenes/switch";
 
 // Markup is static: the scene script owns this DOM after mount, so the
@@ -24,10 +25,11 @@ function ModeSwitch() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>Mode</b><button data-m="light" aria-pressed="true">Light mode</button><button data-m="dark" aria-pressed="false">Dark mode</button></div>
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Angle</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="close">Close-up</button></div>
+        <div className="grp"><b>Interaction</b><button data-m="light" aria-pressed="true">Light mode</button><button data-m="dark" aria-pressed="false">Dark mode</button></div>
       </section>
 
+
+      <WhatsIncluded id="switch" name="Mode Switch" />
     </>
   );
 }

@@ -131,40 +131,34 @@ billGeo.setAttribute('position', new T.Float32BufferAttribute(bpos,3)); billGeo.
 billGeo.setAttribute('color', new T.Float32BufferAttribute(bcol,3)); billGeo.setIndex(bidx); billGeo.computeBoundingBox();
 const bbx = billGeo.boundingBox; billGeo.translate(-(bbx.min.x+bbx.max.x)/2, -bbx.min.y, -(bbx.min.z+bbx.max.z)/2);
 billGeo.computeVertexNormals();
-const bill = part(billGeo, 'bill', SOLID2); bill.name = 'TwentyBill'; bill.position.set(0,4.55,.02); bill.rotation.set(-.12,0,.1); meter.add(bill);
+// up to three folded $20s clipped in the top; the first is the one the coaster ships with
+const BILL_AT = [[.02, -.12, .1], [.17, -.04, -.12], [-.13, -.2, .26]];   // [z, tilt x, lean z] for bill 1, 2, 3
+// part() maps the atlas onto the geometry in place, so map it once and share the mapped geometry
+const bill0 = part(billGeo, 'bill', SOLID2);
+const bills = BILL_AT.map(([z, rx, rz], i)=>{ const b = i ? new T.Mesh(bill0.geometry, SOLID2) : bill0; b.name = 'TwentyBill' + (i+1);
+  b.position.set(0, 4.55, z); b.rotation.set(rx, i*.05, rz); b.visible = i === 0; meter.add(b); return b; });
 meter.scale.setScalar(1.18);
 
-// ---------- insert coin: a quarter slides into the slot on the meter face ----------
-const SLOT = new T.Vector3(0, 3.09, .43);                  // the dark slot printed on the face, in meter space
-const coinGeo = uv(new T.CylinderGeometry(.2,.2,.05,10), ['coin_edge','coin','coin']);
-const coins = []; let paid = 0, clunk = 0, actx = null;
-const coinBtn = document.getElementById('coaster-coin');
-function clink(){ try {                                    // tiny synthesised clink + drop, no audio files
-  actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime;
-  [[2600,.0,.12],[3900,.03,.08],[180,.32,.14]].forEach(([f,d,len])=>{ const o = actx.createOscillator(), g = actx.createGain();
-    o.type = f > 1000 ? 'triangle' : 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t+d); g.gain.exponentialRampToValueAtTime(f>1000?.08:.05, t+d+.005);
-    g.gain.exponentialRampToValueAtTime(.0001, t+d+len); o.connect(g).connect(actx.destination); o.start(t+d); o.stop(t+d+len+.02); }); } catch(e){} }
-function insertCoin(){
-  const m = new T.Mesh(coinGeo, SOLID); m.name = 'Coin'; meter.add(m);
-  coins.push({ m, s: performance.now() }); clink();
+// ---------- add tip: each press clips another folded $20 into the meter, up to three; the next press clears them ----------
+const tipBtn = document.getElementById('coaster-tip');
+let tips = 1, drop = null;                                   // drop: the bill sliding in {b, s}
+const tipLabel = ()=>{ if (tipBtn) tipBtn.textContent = tips ? `Add tip · $${tips*20}` : 'Add tip · no tip'; };
+function addTip(){
+  if (drop){ drop.b.position.y = 4.55; drop = null; }
+  if (tips >= bills.length){ tips = 0; bills.forEach(b=>{ b.visible = false; }); ROCK.v += .5; tipLabel(); return; }
+  const b = bills[tips++]; b.visible = true; b.position.y = 6.2; drop = { b, s: performance.now() }; tipLabel();
 }
 function stepCoins(now){
-  for (let i = coins.length-1; i >= 0; i--){ const c = coins[i], k = (now - c.s)/650;
-    if (k >= 1){ meter.remove(c.m); coins.splice(i,1); paid++; clunk = now; ROCK.v += .9; SLOSH.v += .5;
-      if (coinBtn) coinBtn.textContent = 'Insert coin · $' + (paid*.25).toFixed(2); continue; }
-    // hover in front, then slide flat into the slot
-    const a = Math.min(1, k/.45), b = Math.max(0, (k-.45)/.55), e = b*b;
-    c.m.position.set(SLOT.x, SLOT.y + .35*(1-a)*(1-a), SLOT.z + 1.1 - .8*a - (.3+.35)*e);
-    c.m.rotation.set(0, (1-a)*4, 0); c.m.visible = c.m.position.z > SLOT.z - .3;
-  }
-  // little shake of the meter when a coin lands
+  // the new bill slides down into the clip, then the meter gives a little nod
+  if (drop){ const k = Math.min(1, (now - drop.s)/380); drop.b.position.y = 4.55 + 1.65*(1-k)*(1-k);
+    if (k === 1){ drop = null; ROCK.v += .7; SLOSH.v += .35; } }
   // the meter rocks on its clamp and the drink sloshes, then both settle (damped springs)
   const dt = Math.min(.05, (now - (stepCoins.last || now))/1000); stepCoins.last = now;
   meter.rotation.z = spring(ROCK, 0, dt, 260, 7);
   spring(SLOSH, 0, dt, 70, 2.2); surf.rotation.set(-Math.PI/2 + SLOSH.x, 0, 0); surf.rotation.y = SLOSH.x*.6;
 }
 const ROCK = { x: 0, v: 0 }, SLOSH = { x: 0, v: 0 };
-if (coinBtn) coinBtn.addEventListener('click', insertCoin);
+if (tipBtn) tipBtn.addEventListener('click', addTip); tipLabel();
 
 // ---------- camera views + controls ----------
 const ctr = new T.OrbitControls(cam, renderer.domElement);
@@ -211,13 +205,13 @@ function loop(now){
 }
 document.getElementById('coaster-load')?.remove(); size(); requestAnimationFrame(loop);
 
-// ---------- click the meter to insert a coin ----------
+// ---------- click the meter to add a tip ----------
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e=>{ downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', e=>{
   if (!downAt || Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]) > 5) return;
   const r = renderer.domElement.getBoundingClientRect(); ptr.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
-  ray.setFromCamera(ptr, cam); if (ray.intersectObjects(meter.children, true).length) insertCoin(); });
+  ray.setFromCamera(ptr, cam); if (ray.intersectObjects(meter.children, true).length) addTip(); });
 
 // ---------- buttons ----------
 const press = (el,on)=>el.setAttribute('aria-pressed', on);
@@ -230,13 +224,12 @@ sb?.addEventListener('click',()=>{ spin = !spin; ctr.autoRotate = spin; press(sb
 
 // back to the default state after every tab change (see RESET_EVENT in useThree), with no easing
 window.addEventListener('rtr-reset', ()=>{
-  coins.splice(0).forEach(c=>meter.remove(c.m)); paid = 0; clunk = 0; meter.rotation.z = 0; ROCK.x = ROCK.v = SLOSH.x = SLOSH.v = 0; surf.rotation.set(-Math.PI/2, 0, 0);
-  if (coinBtn) coinBtn.textContent = 'Insert coin';
+  drop = null; tips = 1; bills.forEach((b, i)=>{ b.visible = i === 0; b.position.y = 4.55; }); tipLabel(); meter.rotation.z = 0; ROCK.x = ROCK.v = SLOSH.x = SLOSH.v = 0; surf.rotation.set(-Math.PI/2, 0, 0);
   glass.visible = true; press(gb, true);
   if (tween) tween.s = -1e9;
 });
 
 // hooks for offline export
-window.__coaster = { scene, model, cam, ctr, renderer, glass, go, V, size, draw, rt, post, SNAP, setLines:(n)=>{LINES=n;}, setSpin:(v)=>{spin=v;ctr.autoRotate=v;}, insertCoin };
+window.__coaster = { scene, model, cam, ctr, renderer, glass, go, V, size, draw, rt, post, SNAP, setLines:(n)=>{LINES=n;}, setSpin:(v)=>{spin=v;ctr.autoRotate=v;}, addTip };
 
 }

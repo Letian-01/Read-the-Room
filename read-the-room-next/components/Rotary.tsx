@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { useThree } from "./useThree";
 import { Frame, Spec } from "./Sheet";
+import WhatsIncluded from "./WhatsIncluded";
 import { initRotary } from "@/lib/scenes/rotary";
 
 // Markup is static: the scene script owns this DOM after mount, so the
@@ -25,9 +26,10 @@ function Rotary() {
 
       <section className="ctrl">
         <div className="grp"><b>Dial</b><input id="rotary-word" className="field" type="text" placeholder="Type a message to dial" aria-label="Type a message to dial" autoComplete="off" spellCheck={false} maxLength={40} /><button id="rotary-clear">Clear</button></div>
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="dial">Dial</button><button data-v="side">Side</button><button data-v="top">Top</button></div>
-        <div className="grp"><b>Show</b><button id="rotary-lift" aria-pressed="false">Pick up</button></div>
+        <div className="grp"><b>Interaction</b><button id="rotary-lift" aria-pressed="false">Pick up</button></div>
       </section>
+
+      <WhatsIncluded id="rotary" name="Rotary Saying" />
     </>
   );
 }
