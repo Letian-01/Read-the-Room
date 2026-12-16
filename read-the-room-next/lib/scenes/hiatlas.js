@@ -8,6 +8,8 @@ function smooth(T, t){
   t.anisotropy = 8; t.encoding = T.sRGBEncoding; return t;
 }
 
+import { LOWMEM, MAX_TEXTURE } from './lowmem';
+
 export const FONT = '"RTR Myriad", "Myriad Pro", "Helvetica Neue", Helvetica, Arial, sans-serif';
 let fontReady = null;
 export function loadFont(){
@@ -36,6 +38,8 @@ export function hiAtlas(T, { src, w, h, scale, rects, paint = {}, noGrain = [], 
   // twoTone: { name: level } redraws a cell's texels as just two flat colours: the bright ones (over level, 0..1)
   //   as the paint colour, the rest as the cell's dark colour
   let od = null;
+  // on phones, no bigger than the largest texture they get (see lowmem.js)
+  if (LOWMEM) scale = Math.max(1, Math.min(scale, Math.floor(MAX_TEXTURE/Math.max(w, h))));
   const c = document.createElement('canvas'); c.width = w*scale; c.height = h*scale;
   const tex = smooth(T, new T.CanvasTexture(c));
   const img = new Image(); img.src = src;

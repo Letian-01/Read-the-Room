@@ -6,6 +6,7 @@
 // Hold music plays a little looping tune through a phone-line filter while the mug sways to it.
 // Units are inches; the mug's axis is y, its point at y = 0, the print faces +z and the handle +x.
 import { pixelMat, matte } from './lowpoly';
+import { LOWMEM } from './lowmem';
 
 export function initMug(T) {
 const ROOT = document.getElementById('p-mug');
@@ -40,7 +41,7 @@ const PY0 = 1.6, PY1 = 3.95, PHI = 1.75;                    // the printed patch
 const slant = (y)=>(y - APEX)/CA;
 const S0 = slant(PY0), S1 = slant(PY1), TH = PHI*SA;
 const UX = S1*Math.sin(TH), UY0 = S0*Math.cos(TH), UY1 = S1;   // the patch's box in the unrolled plane
-const K = 900;                                             // canvas px per inch
+const K = LOWMEM ? 150 : 900;                              // canvas px per inch (a sixth on phones, where the print is at most 1024 px: in full it is a 6312 x 2980 canvas)
 const PW = Math.ceil(2*UX*K), PH = Math.ceil((UY1 - UY0)*K);
 const PCan = document.createElement('canvas'); PCan.width = PW; PCan.height = PH;
 const printMap = new T.CanvasTexture(PCan); printMap.encoding = T.sRGBEncoding; printMap.anisotropy = 8;
