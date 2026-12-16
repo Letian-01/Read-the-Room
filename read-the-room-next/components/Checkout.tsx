@@ -112,7 +112,7 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   for (let i = FL; i <= FR; i += G) { x.beginPath(); x.moveTo(i, 2 * G); x.lineTo(i, FB); x.stroke(); }
   for (let j = 2 * G; j <= FB; j += G) { x.beginPath(); x.moveTo(FL, j); x.lineTo(FR, j); x.stroke(); }
 
-  const hline = (y: number, x0: number, x1: number, w = 1) => { x.fillStyle = ink; x.fillRect(x0, y, x1 - x0, w); };
+  const hline = (y: number, x0: number, x1: number, w = 1, col = ink) => { x.fillStyle = col; x.fillRect(x0, y, x1 - x0, w); };
   const vline = (xx: number, y0: number, y1: number, w = 1) => { x.fillStyle = ink; x.fillRect(xx, y0, w, y1 - y0); };
   // `at` is the left edge for left-aligned text, the right edge for right-aligned, the middle for centred
   const text = (s: string, px: number, y: number, w = 55, align: CanvasTextAlign = "left", col = ink, at = align === "right" ? CR : CL) => {
@@ -140,16 +140,16 @@ async function drawReceipt(rows: { item: CartItem; qty: number }[], ship: Ship, 
   hline(FB, G, W - G);
   vline(FL, 2 * G, FB);
   vline(FR, 2 * G, FB + 1);
-  // R / T / R down both margins, one letter to each third of the frame, ticks between them
+  // R / T / R down both margins in the palette's dark blue, one letter to each third of the frame, ticks between them
   {
     const len = (FB - 2 * G) / G;
     const a = 2 * G + Math.round(len / 3) * G, b = 2 * G + Math.round((2 * len) / 3) * G;
-    [a, b].forEach((y) => { hline(y, G, FL); hline(y, FR, W - G); });
+    [a, b].forEach((y) => { hline(y, G, FL, 1, blue); hline(y, FR, W - G, 1, blue); });
     const lp = 56;
     [[2 * G, a, "R"], [a, b, "T"], [b, FB, "R"]].forEach(([y0, y1, l]) => {
       const mid = ((y0 as number) + (y1 as number)) / 2 + (CAP * lp) / 2;
-      text(l as string, lp, mid, 170, "center", ink, G);
-      text(l as string, lp, mid, 170, "center", ink, W - G);
+      text(l as string, lp, mid, 170, "center", blue, G);
+      text(l as string, lp, mid, 170, "center", blue, W - G);
     });
   }
   // title: two cells of cap height, hanging from line 3 and standing on line 5; the subtitle stands one line each below
