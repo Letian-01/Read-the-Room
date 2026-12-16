@@ -103,7 +103,6 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 
 /* ---------- viewer: plotted panel with crop marks and dimension lines ---------- */
 .view{position:relative;height:clamp(480px,calc(100vh - var(--nav) - 48px),900px);background:var(--panel);overflow:hidden;transition:background-color .45s;
-  outline:1px solid var(--rule);outline-offset:-1px;
   background-image:radial-gradient(circle,var(--gridline) 1px,transparent 1.2px);background-size:calc(100% / 12) calc(100% / 8);background-position:center}
 .view.dark{background-color:var(--c-ink);--gridline:var(--c-blue)}
 .view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
@@ -596,11 +595,16 @@ body{padding-top:var(--nav)}
 .grp b{flex-basis:auto;margin-right:auto;padding-right:16px}
 .grp > :last-child{margin-right:0}
 
-/* blind page: buttons in the blind tag's colours (RTR-BED-02: ink ground, paper type) instead of the site blue.
-   Filled = Add to cart and the chosen side; hover shows in ink, not blue. */
-#p-blind{--btn:var(--c-ink);--btn-fg:var(--c-paper)}
-#p-blind .buy-add,#p-blind button[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
-#p-blind .buy-add:hover,#p-blind .buy-add[aria-pressed=true]:hover{color:var(--btn-fg);box-shadow:inset 0 0 0 3px var(--btn),inset 0 0 0 4px var(--btn-fg)}
-#p-blind button:not(.buy-add):hover{color:var(--btn);border-color:var(--btn)}
-#p-blind button[aria-pressed=true]:not(.buy-add):hover{color:var(--btn-fg)}
-#p-blind .grp b::before{color:var(--btn)}
+/* product pages: buttons in each product tag's colour instead of the site blue (paper tags use their ink).
+   Filled = Add to cart and the chosen option; hover shows in the tag colour, not blue. */
+.prod{--btn:var(--blue);--btn-fg:var(--on-blue)}
+#p-blind,#p-pillow,#p-scales{--btn:var(--c-ink);--btn-fg:var(--c-paper)}
+#p-coaster,#p-switch,#p-rotary{--btn:var(--c-blue);--btn-fg:var(--c-paper)}
+#p-doormat,#p-terms,#p-mailbox{--btn:var(--c-sky);--btn-fg:var(--c-paper)}
+#p-umbrella,#p-gum,#p-pods{--btn:var(--c-grey);--btn-fg:var(--c-paper)}
+#p-cookiejar,#p-mug{--btn:var(--c-ink);--btn-fg:var(--c-paper)}
+.prod .buy-add,.prod button[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
+.prod .buy-add:hover,.prod .buy-add[aria-pressed=true]:hover{color:var(--btn-fg);box-shadow:inset 0 0 0 3px var(--btn),inset 0 0 0 4px var(--btn-fg)}
+.prod button:not(.buy-add):hover{color:var(--btn);border-color:var(--btn)}
+.prod button[aria-pressed=true]:not(.buy-add):hover{color:var(--btn-fg)}
+.prod .grp b::before{color:var(--btn)}
