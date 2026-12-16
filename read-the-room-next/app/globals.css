@@ -201,6 +201,8 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
   .incl li:first-child{grid-column:1 / -1}
   .incl li:nth-child(2),.incl li:nth-child(4){border-left:0}
   .incl li:nth-child(n+2){border-top:1px solid var(--rule)}
+  /* a last item left on its own row spans it, so every row closes as a full box */
+  .incl li:last-child:nth-child(even){grid-column:1 / -1;border-left:0}
 }
 
 /* ---------- blind texts: blueprint band and paper panel, numbered rows ---------- */
