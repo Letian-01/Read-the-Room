@@ -24,7 +24,6 @@ function Pods() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="front">Front</button><button data-v="top">Top</button></div>
         <div className="grp"><b>Case</b><button id="pods-open" aria-pressed="false">Open</button><button id="pods-out" aria-pressed="false">Take out</button></div>
       </section>
     </>

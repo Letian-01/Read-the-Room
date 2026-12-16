@@ -25,7 +25,6 @@ function ModeSwitch() {
 
       <section className="ctrl">
         <div className="grp"><b>Mode</b><button data-m="light" aria-pressed="true">Light mode</button><button data-m="dark" aria-pressed="false">Dark mode</button></div>
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Angle</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="close">Close-up</button></div>
       </section>
 
     </>

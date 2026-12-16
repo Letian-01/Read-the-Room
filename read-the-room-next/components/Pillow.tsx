@@ -25,7 +25,6 @@ function Pillow() {
 
       <section className="ctrl">
         <div className="grp"><b>Show</b><button data-m="pillow" aria-pressed="true">Pillowcase</button><button data-m="sleep" aria-pressed="false">Sleep on it</button></div>
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="top">Top</button><button data-v="edge">Edge</button><button data-v="close">Close-up</button></div>
       </section>
     </>
   );

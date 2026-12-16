@@ -29,7 +29,6 @@ function Coaster() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="front">Front</button><button data-v="top">Top</button><button data-v="meter">Meter</button></div>
         <div className="grp"><b>Show</b><button id="coaster-glass" aria-pressed="true">Martini</button></div>
         <div className="grp"><b>Tip</b><button id="coaster-coin">Insert coin</button></div>
       </section>

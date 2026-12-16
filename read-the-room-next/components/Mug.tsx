@@ -24,7 +24,6 @@ function Mug() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="top">Top</button></div>
         <div className="grp"><b>Hold</b><button id="mug-hold" aria-pressed="false">Let go</button><button id="mug-music" aria-pressed="false">Hold music</button></div>
       </section>
     </>

@@ -25,7 +25,6 @@ function Gum() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="top">Top</button></div>
         <div className="grp"><b>Advent</b><button id="gum-today">Today’s stick</button><button id="gum-back">Put back</button><button id="gum-lid" aria-pressed="false">Close lid</button></div>
       </section>
     </>

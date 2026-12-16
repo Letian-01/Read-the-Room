@@ -24,7 +24,6 @@ function CookieJar() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="lid">Lid</button><button data-v="front">Front</button><button data-v="side">Side</button></div>
         <div className="grp"><b>Cookies</b><button id="cookiejar-accept" aria-pressed="false">Accept all</button><button id="cookiejar-reject" aria-pressed="false">Reject non-essential</button></div>
       </section>
     </>
