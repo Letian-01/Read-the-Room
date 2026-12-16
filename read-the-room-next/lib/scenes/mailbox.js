@@ -89,7 +89,8 @@ function alongX(shape, len){
 const box = new T.Group(); box.name = 'Mailbox'; box.position.y = Y0; model.add(box);
 const body = mesh(alongX(tunnel(HW, SIDE_H), L - .3), GREY, 'Body'); body.position.x = -L/2 + .3; box.add(body);
 // rolled rear hem and the door: a slightly larger arch, its own seam showing against the body
-const hem = mesh(alongX(tunnel(HW + .08, SIDE_H + .04), .25), GREY2, 'RearHem'); hem.position.set(L/2 - .25, -.04, 0); box.add(hem);
+// the hem stands a hair proud of the body's back, so the two end faces never share a plane (they flickered against each other)
+const hem = mesh(alongX(tunnel(HW + .08, SIDE_H + .04), .25), GREY2, 'RearHem'); hem.position.set(L/2 - .22, -.04, 0); box.add(hem);
 const door = new T.Group(); door.name = 'Door'; door.position.set(-L/2 + .3, -.06, 0); box.add(door);
 door.add(mesh(alongX(tunnel(HW + .12, SIDE_H + .06), .2), GREY, 'DoorPlate')); door.children[0].position.x = -.24;
 // raised arched panel pressed into the door, and the pull at the top
