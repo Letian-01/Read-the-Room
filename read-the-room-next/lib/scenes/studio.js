@@ -30,7 +30,8 @@ const SHEETS = {
 const lines = (id)=>[...document.querySelectorAll(`#${id} li`)].map(l=>l.textContent);
 
 function blindPrint(T){
-  const A = lines('blind-ta'), B = lines('blind-tb'), paint = {};
+  const L = window.__blindLines || {}, paint = {};
+  const A = L.a || lines('blind-ta'), B = L.b || lines('blind-tb');
   // vinyl slat: a soft band of light along its curved crown, a little grain, and the line printed on it
   const slat = (side, i)=>(x, r)=>{
     const g = x.createLinearGradient(0, r.y, 0, r.y + r.h);
