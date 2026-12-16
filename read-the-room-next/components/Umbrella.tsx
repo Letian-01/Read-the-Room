@@ -24,7 +24,7 @@ function Umbrella() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>Show</b><button id="umbrella-open" aria-pressed="true">Open</button></div>
+        <div className="grp"><b>Interaction</b><button id="umbrella-open" aria-pressed="true">Open</button></div>
       </section>
     </>
   );
