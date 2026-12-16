@@ -1,11 +1,15 @@
 // An original foil texture for the gum sticks: 2400 x 600, a front view of the shut stick
 // (across: its length, bottom end at left; down: its width, -x side at top).
-// Run from read-the-room-next: node scripts/gum-foil.mjs (writes public/textures/gum-foil.jpg and its bump map).
+// Run from read-the-room-next: node scripts/gum-foil.mjs (writes public/textures/gum-foil.jpg and its bump map:
+// the folded side, with its seam and end tucks) and node scripts/gum-foil.mjs --front (gum-foil-front.jpg: the
+// smooth printed side, plain foil with no seam or tucks).
 import sharp from 'sharp';
-const W = 2400, H = 600, out = process.argv[2] || 'public/textures';
+const FRONT = process.argv.includes('--front');
+const W = 2400, H = 600, out = process.argv.slice(2).find((a)=>!a.startsWith('--')) || 'public/textures';
+const NAME = FRONT ? 'gum-foil-front' : 'gum-foil';
 const L = 2.95, SW = .72, PX = W/L;                       // px per inch along; across is H/SW
 // seeded hash noise
-let seed = 1234567;
+let seed = FRONT ? 7654321 : 1234567;
 const rnd = ()=>(seed = (seed*16807) % 2147483647)/2147483647;
 const hash = (i, j, s)=>{ let h = (i*374761393 + j*668265263 + s*1442695041) | 0; h = (h ^ (h >>> 13))*1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0)/4294967295; };
 const sm = (t)=>t*t*(3 - 2*t);
@@ -37,10 +41,10 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
   let cr = 0; for (const c of creases){ const rx = x - c.x0, ry = y - c.y0, t = rx*c.dx + ry*c.dy; if (t < 0 || t > c.len) continue;
     const d = Math.abs(rx*c.dy - ry*c.dx); if (d < 6) cr += c.k*(1 - d/6)*Math.sin(Math.PI*t/c.len); }
   // the seam: a pressed ridge along a zig-zag
-  let sm2 = 0; if (x > E0 - 10 && x < E1 + 10){ const f = ((x/TOOTH) % 1 + 1) % 1, zy = SEAM + AMP*(Math.abs(2*f - 1)*2 - 1); const d = Math.abs(y - zy);
+  let sm2 = 0; if (!FRONT && x > E0 - 10 && x < E1 + 10){ const f = ((x/TOOTH) % 1 + 1) % 1, zy = SEAM + AMP*(Math.abs(2*f - 1)*2 - 1); const d = Math.abs(y - zy);
     if (d < 5) sm2 = (1 - d/5)**1.5; }
   // the end tucks: a step down at each tuck's edge
-  const tuck = (x < E0 ? 1 : 0) + (x > E1 ? 1 : 0);
+  const tuck = FRONT ? 0 : (x < E0 ? 1 : 0) + (x > E1 ? 1 : 0);
   height[i] = g*.35 + cr*1.2 + sm2*5 + tuck*1.5 + fbm(x/40, y/40, 3)*1.5;
   tone[i] = facet*.28 + (fbm(x/260, y/140, 5) - .5)*1.4 + (fbm(x/22, y/22, 9) - .5)*.7 + (hash(x, y, 4) - .5)*.18;
 }
@@ -52,12 +56,12 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
   // the long edges: a bright rim where the foil turns round the side, a shadow just inside it
   const e = Math.min(y, H - 1 - y); v += e < 8 ? .25*(1 - e/8) : e < 26 ? -.08*(1 - (e - 8)/18) : 0;
   // the tucks' edges: a thin dark fold line and a small sliver of white paper beside it
-  for (const [ex, dir] of [[E0, 1], [E1, -1]]){ const d = (x - ex)*dir;
+  for (const [ex, dir] of FRONT ? [] : [[E0, 1], [E1, -1]]){ const d = (x - ex)*dir;
     if (d > -3 && d < 3) v -= .25*(1 - Math.abs(d)/3);
     const top = y < SEAM, span = top ? SEAM - y : 0; if (top && d > 1 && d < 3 + span*.09 && span < 230 && span > 12) v = Math.max(v, .95); }
   v = Math.max(.15, Math.min(1, v));
   const c = Math.round(v*255); rgb[3*i] = c; rgb[3*i + 1] = Math.min(255, c + 1); rgb[3*i + 2] = Math.min(255, c + 4);
   bump[i] = Math.max(0, Math.min(255, 128 + height[i]*22));
 }
-await sharp(rgb, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: 88 }).toFile(out + '/gum-foil.jpg');
-await sharp(bump, { raw: { width: W, height: H, channels: 1 } }).jpeg({ quality: 85 }).toFile(out + '/gum-foil-bump.jpg');
+await sharp(rgb, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: 88 }).toFile(out + `/${NAME}.jpg`);
+await sharp(bump, { raw: { width: W, height: H, channels: 1 } }).jpeg({ quality: 85 }).toFile(out + `/${NAME}-bump.jpg`);
