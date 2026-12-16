@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { useThree } from "./useThree";
 import { Frame, Spec } from "./Sheet";
+import WhatsIncluded from "./WhatsIncluded";
 import { initDoormat } from "@/lib/scenes/doormat";
 
 // Markup is static: the scene script owns this DOM after mount, so the
@@ -24,9 +25,10 @@ function Doormat() {
       </section>
 
       <section className="ctrl">
-        <div className="grp"><b>Type</b><input id="doormat-word" className="field" type="text" placeholder="Type the word above" aria-label="Type the word printed on the mat" autoComplete="off" spellCheck={false} maxLength={24} /><button id="doormat-verify">Verify</button></div>
-        <div className="grp"><b>View</b><button data-v="hero" aria-pressed="true">Hero</button><button data-v="top">Top</button><button data-v="edge">Edge</button><button data-v="close">Close-up</button></div>
+        <div className="grp"><b>Interaction</b><input id="doormat-word" className="field" type="text" placeholder="Type the word above" aria-label="Type the word printed on the mat" autoComplete="off" spellCheck={false} maxLength={24} /><button id="doormat-verify">Verify</button></div>
       </section>
+
+      <WhatsIncluded id="doormat" name="2-Factor" />
     </>
   );
 }
