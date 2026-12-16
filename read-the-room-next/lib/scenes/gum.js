@@ -61,45 +61,48 @@ function tex(c, rep){ const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncod
 // its length from its bottom end, down runs its width; a bump map of each one's emboss gives the foil relief):
 // - the back, where the wrapper is folded: public/textures/gum-foil.jpg, with the zig-zag seam and the end tucks;
 // - the front, the smooth back panel of the sheet turned outward: gum-foil-front.jpg, plain foil that each
-//   stick gets its own copy of, printed with its day (see paintFront).
-const FOIL_W = 1024, FOIL_H = 256;
+//   stick gets its own copy of, with only its day's number, foil-stamped (see paintFront).
+const FOIL_W = 1024, FOIL_H = 256, AUX_W = 512, AUX_H = 128;
 const foilFolds = new T.TextureLoader().load('/textures/gum-foil.jpg'); foilFolds.encoding = T.sRGBEncoding; foilFolds.anisotropy = 8;
 const foilBump = new T.TextureLoader().load('/textures/gum-foil-bump.jpg');
-const frontBump = new T.TextureLoader().load('/textures/gum-foil-front-bump.jpg');
-const frontImg = new Image(); let frontReady = false;
-const frontMaps = Array.from({ length: N }, ()=>tex(canvas(FOIL_W, FOIL_H)));
-// the print, laid out upright (UP_W x UP_H is the stick's width x length) and then turned onto the texture,
-// whose right end is the stick's top. Only the top ~420px shows above the pack's card, so the day sits there.
-const UP_W = FOIL_H, UP_H = FOIL_W, INK = '#333333', BLUE = '#3a69a3';
-const upCan = canvas(UP_W, UP_H);
-const MONTHS = 'DECEMBER';
-function paintFront(t, d){
-  const x = t.image.getContext('2d');
-  x.setTransform(1, 0, 0, 1, 0, 0);
-  if (frontReady) x.drawImage(frontImg, 0, 0, FOIL_W, FOIL_H); else { x.fillStyle = '#c4c5c8'; x.fillRect(0, 0, FOIL_W, FOIL_H); }
-  const u = upCan.getContext('2d'), cx = UP_W/2;
-  u.clearRect(0, 0, UP_W, UP_H); u.textAlign = 'center'; u.textBaseline = 'alphabetic';
-  const say = (str, y, size, col, track = 0)=>{ u.fillStyle = col; u.font = `400 ${size}px ${FONT}`; if ('letterSpacing' in u) u.letterSpacing = track + 'px';
-    u.fillText(str, cx + track/2, y); if ('letterSpacing' in u) u.letterSpacing = '0px'; };
-  const rule = (y, h = 3)=>{ u.fillStyle = INK; u.fillRect(26, y, UP_W - 52, h); };
-  say('Tell Me!', 78, 50, INK);
-  rule(100);
-  say(MONTHS, 146, 26, INK, 9);
-  say(String(d + 1), 352, d < 9 ? 250 : 200, BLUE, d < 9 ? 0 : -6);
-  rule(386);
-  say('ONE STICK', 812, 22, INK, 6);
-  say('ONE KIND WORD', 844, 22, INK, 6);
-  rule(888, 2);
-  say('Chewing gum', 930, 30, INK);
-  say('RTR-OBJ-02', 970, 20, INK, 4);
-  // printed ink lets the foil's grain through
-  x.setTransform(0, 1, -1, 0, FOIL_W, 0); x.globalCompositeOperation = 'multiply'; x.globalAlpha = .92;
-  x.drawImage(upCan, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.setTransform(1, 0, 0, 1, 0, 0);
-  t.needsUpdate = true;
+const load = (src)=>{ const i = new Image(); i.onload = ()=>{ if (frontImg.complete && bumpImg.complete) paintFoils(); }; i.src = src; return i; };
+const linTex = (c)=>{ const t = new T.CanvasTexture(c); t.anisotropy = 8; return t; };
+// per stick: its colour, its bump (the foil's grain, with the number pressed in smooth), and its roughness (g) and
+// metalness (b): the stamped number is a mirror-bright, smooth, fully metal foil; the wrapper's foil around it is duller
+const fronts = Array.from({ length: N }, ()=>({ map: tex(canvas(FOIL_W, FOIL_H)), bump: linTex(canvas(AUX_W, AUX_H)), rm: linTex(canvas(AUX_W, AUX_H)) }));
+// the number, laid out upright (UP_W x UP_H is the stick's width x length) and then turned onto the textures,
+// whose right end is the stick's top. Only the top ~420px shows above the pack's card, so it sits there.
+const UP_W = FOIL_H, UP_H = FOIL_W;
+const upCan = canvas(UP_W, UP_H), tint = canvas(UP_W, UP_H);
+// draw the number's shape onto a texture of w x h in one colour, optionally softened
+function stamp(x, w, h, col, blur = 0){
+  const t = tint.getContext('2d'); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, UP_W, UP_H); t.drawImage(upCan, 0, 0);
+  t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, UP_W, UP_H);
+  x.save(); x.setTransform(0, h/UP_W, -w/UP_H, 0, w, 0); if (blur) x.filter = `blur(${blur}px)`; x.drawImage(tint, 0, 0); x.restore();
 }
-function paintFoils(){ frontMaps.forEach((t, d)=>paintFront(t, d)); }
-frontImg.onload = ()=>{ frontReady = true; paintFoils(); };
-frontImg.src = '/textures/gum-foil-front.jpg';
+function paintFront(d){
+  const f = fronts[d], ready = frontImg.complete && frontImg.naturalWidth && bumpImg.complete && bumpImg.naturalWidth;
+  const u = upCan.getContext('2d');
+  u.clearRect(0, 0, UP_W, UP_H); u.textAlign = 'center'; u.textBaseline = 'alphabetic'; u.fillStyle = '#fff';
+  u.font = `400 ${d < 9 ? 250 : 200}px ${FONT}`; if ('letterSpacing' in u) u.letterSpacing = (d < 9 ? 0 : -6) + 'px';
+  u.fillText(String(d + 1), UP_W/2 + (d < 9 ? 0 : -3), 330); if ('letterSpacing' in u) u.letterSpacing = '0px';
+  // colour: bright silver; the foil's own colour is what a metal reflects
+  const c = f.map.image.getContext('2d');
+  if (ready) c.drawImage(frontImg, 0, 0, FOIL_W, FOIL_H); else { c.fillStyle = '#c4c5c8'; c.fillRect(0, 0, FOIL_W, FOIL_H); }
+  // the die's edge leaves a fine shadow round the stamping, then the mirror-bright foil itself
+  stamp(c, FOIL_W, FOIL_H, 'rgba(48,50,56,.7)', 3.5);
+  stamp(c, FOIL_W, FOIL_H, '#f2f3f6');
+  // bump: a soft raised rim where the die pressed, and the number itself sunk in and dead flat
+  const b = f.bump.image.getContext('2d');
+  if (ready) b.drawImage(bumpImg, 0, 0, AUX_W, AUX_H); else { b.fillStyle = '#808080'; b.fillRect(0, 0, AUX_W, AUX_H); }
+  stamp(b, AUX_W, AUX_H, '#b4b4b4', 2.5); stamp(b, AUX_W, AUX_H, '#5a5a5a');
+  // roughness (g) and metalness (b)
+  const r = f.rm.image.getContext('2d'); r.fillStyle = 'rgb(0,255,140)'; r.fillRect(0, 0, AUX_W, AUX_H);
+  stamp(r, AUX_W, AUX_H, 'rgb(0,30,255)');
+  f.map.needsUpdate = f.bump.needsUpdate = f.rm.needsUpdate = true;
+}
+function paintFoils(){ for (let d = 0; d < N; d++) paintFront(d); }
+const frontImg = load('/textures/gum-foil-front.jpg'), bumpImg = load('/textures/gum-foil-front-bump.jpg');
 
 // the paper lining: soft white with a fibre grain (one tile = 2in)
 const paperCan = canvas(256, 256);
@@ -157,8 +160,9 @@ new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
 const G = { cell: 1/16, mid: 2, grad: .02 };
 const CASE = pixelMat(T, { color: 0xeef3f6, ...G, transparent: true, opacity: .26, side: T.DoubleSide, depthWrite: false, name: 'GumCase' });
 // the foil is the sheet's underside, so it is drawn on back faces; the bump map passes to the physical twin
-function foilMat(map, bump){ const m = pixelMat(T, { color: 0xffffff, map, ...G, side: T.BackSide, name: 'GumFoil' }); m.bumpMap = bump; m.bumpScale = .004; return m; }
-const FOIL_FOLDS = foilMat(foilFolds, foilBump), FRONTS = frontMaps.map((m)=>foilMat(m, frontBump));
+function foilMat(map, bump, name = 'GumFoil'){ const m = pixelMat(T, { color: 0xffffff, map, ...G, side: T.BackSide, name }); m.bumpMap = bump; m.bumpScale = .004; return m; }
+const FOIL_FOLDS = foilMat(foilFolds, foilBump);
+const FRONTS = fronts.map((f)=>{ const m = foilMat(f.map, f.bump, 'GumFoilFront'); m.roughnessMap = m.metalnessMap = f.rm; return m; });
 const PAPER = pixelMat(T, { color: 0xffffff, map: paperMap, ...G, name: 'GumPaper' });
 const GUM = matte(T, 0xf1efe8, G, { name: 'Gum' });
 const CARD = pixelMat(T, { map: cardMap, ...G, name: 'GumLabel' });
@@ -303,7 +307,7 @@ for (let d = 0; d < N; d++){
   // the sheet is folded on its +z side; in the pack the stick is turned round so the smooth, printed panel faces out
   const turn = new T.Group(); turn.rotation.y = Math.PI; grp.add(turn);
   const wrap = new T.Group(); wrap.position.z = -H2; turn.add(wrap);
-  const sheet = [mesh(SHUT_GEOS[0], PAPER, 'GumPaper'), mesh(SHUT_GEOS[1], FOIL_FOLDS, 'GumFoil'), mesh(SHUT_GEOS[2], FRONTS[d], 'GumFoil')];
+  const sheet = [mesh(SHUT_GEOS[0], PAPER, 'GumPaper'), mesh(SHUT_GEOS[1], FOIL_FOLDS, 'GumFoil'), mesh(SHUT_GEOS[2], FRONTS[d], 'GumFoilFront')];
   sheet.forEach((m)=>wrap.add(m));
   sticks.push({ d, grp, turn, sheet, geos: SHUT_GEOS, home, p: 0, goal: 0, rig: null });
 }
