@@ -37,7 +37,7 @@ export const GUM_DAYS = [
 export function initGum(T){
 const ROOT = document.getElementById('p-gum');
 const view = document.getElementById('gum-view');
-const FONT = '"RTR Burns", "TWK Burns", "Helvetica Neue", Helvetica, Arial, sans-serif';
+const FONT = '"RTR Myriad", "Myriad Pro", "Helvetica Neue", Helvetica, Arial, sans-serif';
 
 // ---------- sizes ----------
 const COLS = 6, ROWS = 4, N = COLS*ROWS;
@@ -74,7 +74,7 @@ function paintFoil(t, d){
     // printed upright for the stick standing in the pack, where the photo's right end is up
     x.save(); x.translate(NUM_AT*FOIL_W, FOIL_H/2 + 6); x.rotate(Math.PI/2);
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(38,40,46,.86)';
-    x.font = `90 ${d < 9 ? 200 : 176}px ${FONT}`; x.fillText(String(d + 1), 0, 0); x.restore();
+    x.font = `400 ${d < 9 ? 200 : 176}px ${FONT}`; x.fillText(String(d + 1), 0, 0); x.restore();
   }
   t.needsUpdate = true;
 }
@@ -102,7 +102,7 @@ function paintGum(c, d){
   const words = GUM_DAYS[d].split(' '), maxW = w*.86;
   let size = 150, lines = [];
   for (; size > 40; size -= 4){
-    x.font = `70 ${size}px ${FONT}`; lines = []; let line = '';
+    x.font = `400 ${size}px ${FONT}`; lines = []; let line = '';
     for (const wd of words){ const t = line ? line + ' ' + wd : wd; if (x.measureText(t).width > maxW && line){ lines.push(line); line = wd; } else line = t; }
     lines.push(line);
     if (lines.length*size*1.12 < h*.8 && lines.length <= 3) break;
@@ -124,13 +124,13 @@ function paintCard(){
   x.fillStyle = '#f6f6f4'; x.fillRect(0, 0, w, h);
   for (let i = 0; i < 6000; i++){ const k = 228 + rnd()*25 | 0; x.fillStyle = `rgba(${k},${k},${k},.3)`; x.fillRect(rnd()*w, rnd()*h, 2, 2); }
   x.fillStyle = '#1e1e1e'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.font = `80 ${.42*CP}px ${FONT}`; x.fillText('Tell Me Gum', w*.56, h*.82);
+  x.font = `400 ${.42*CP}px ${FONT}`; x.fillText('Tell Me Gum', w*.56, h*.82);
   cardMap.needsUpdate = true;
 }
 
 function paintAll(){ paintFoils(); paintCard(); gumMaps.forEach((t, d)=>{ if (t){ paintGum(t.image, d); t.needsUpdate = true; } }); }
 paintAll();
-new FontFace('RTR Burns', 'url(/fonts/TWKBurns-VariableUpright.ttf)', { weight: '10 210' }).load()
+new FontFace('RTR Myriad', 'url(/fonts/MyriadPro-Regular.otf)').load()
   .then(f=>{ document.fonts.add(f); paintAll(); }).catch(()=>{})
   .finally(()=>document.getElementById('gum-load')?.remove());
 
