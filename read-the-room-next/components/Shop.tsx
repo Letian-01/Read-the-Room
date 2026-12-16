@@ -101,7 +101,8 @@ export default function Shop({ items, active }: { items: readonly ShopItem[]; ac
     const tick = () => {
       root.current?.querySelectorAll<HTMLCanvasElement>("canvas[data-src]").forEach((dst) => {
         const src = document.querySelector<HTMLCanvasElement>(`#p-${dst.dataset.src} .view canvas`);
-        if (!src || !src.width || !src.height) return;
+        // a phone's viewer that is off screen gives up its context (lib/scenes/studio.js): keep the card's last picture
+        if (!src || !src.width || !src.height || "idle" in src.dataset) return;
         const box = dst.getBoundingClientRect();
         const px = Math.round(box.width * Math.min(devicePixelRatio, 2));
         if (!px) return;

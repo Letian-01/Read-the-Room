@@ -128,11 +128,9 @@ export default function Welcome({ items, active }: { items: readonly ShopItem[];
     };
     // the stage blows a product up well past its shop-card size, so the products on show render their
     // canvases at a higher resolution (data-hires, read by the renderer; see lib/scenes/studio.js)
-    let sharpKey = "";
+    // (checked every frame, not only when the products on show change: a viewer's canvas may not exist yet when its
+    // product first comes on, and on phones a viewer only draws while it is marked, see lib/scenes/studio.js)
     const sharpen = (ids: string[]) => {
-      const key = ids.join();
-      if (key === sharpKey) return;
-      sharpKey = key;
       items.forEach((it) => {
         const c = srcCanvas(it.id);
         const on = ids.includes(it.id);
@@ -165,7 +163,9 @@ export default function Welcome({ items, active }: { items: readonly ShopItem[];
       const dt = prevNow ? Math.min(now - prevNow, 50) : 1000 / 60;
       prevNow = now;
       if (!onScreen) return sharpen([]);
-      sharpen(next >= 0 ? [items[cur].id, items[next].id] : [items[cur].id]);
+      // the next product is marked a little before it comes on, so a phone's viewer has its context back by then
+      const soon = !still && circle.seg - circle.angle >= SWAP_AT * 0.7;
+      sharpen(next >= 0 ? [items[cur].id, items[next].id] : soon ? [items[cur].id, items[(cur + 1) % items.length].id] : [items[cur].id]);
       if (!still) {
         // round the circle (the same way the shop turntables go), and every product on it
         circle.angle -= (2 * Math.PI * dt) / TURN_MS;

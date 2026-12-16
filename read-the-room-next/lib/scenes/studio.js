@@ -7,7 +7,7 @@
 // drawn (and keeps the twin in step with the original, which the scenes go on animating) and sets up
 // the studio for each scene, and whose texture loader swaps the pixel-art texture sheets for sharp
 // redrawn ones.
-import { asReal, realize, hiPoly } from './real';
+import { asReal, realize, hiPoly, studioEnv } from './real';
 import { hiAtlas, text, roundRect, grain, loadFont } from './hiatlas';
 import { LOWMEM, MAX_TEXTURE } from './lowmem';
 
@@ -205,6 +205,37 @@ const STAGES = [
 
 // On phones: the renderer's own WebGL context, without multisampling, and reporting a smaller largest texture,
 // so three.js scales every bigger print down to it as it uploads (it reads that size once, as the renderer starts)
+// On phones, only the viewers someone can see keep a WebGL context: every viewer has one, and all of them at
+// once is more graphics memory than iOS gives a page. A viewer that hasn't been needed for RELEASE_MS gives its
+// context up (the browser frees all its buffers and textures); when it is needed again it gets it back, and
+// three.js uploads everything again. Until it has drawn, its canvas carries data-idle, and the shop cards keep
+// their last picture instead of copying the blank canvas.
+const RELEASE_MS = 1500;
+const VIEWERS = new Set();
+function onScreen(canvas){
+  const prod = canvas.closest('.prod');
+  if (!prod) return true;                                   // not a product viewer: always drawn
+  if (prod.hidden) return false;
+  if (!prod.classList.contains('offstage')) return true;   // its own product page
+  if (canvas.dataset.hires) return true;                    // on the welcome page's stage
+  // drawn off screen for its shop card: needed while the card is on screen, or half a screen from it
+  const card = document.querySelector(`#p-shop:not([hidden]) canvas[data-src="${prod.id.slice(2)}"]`);
+  if (!card) return false;
+  const r = card.getBoundingClientRect(), m = innerHeight*.5;
+  return r.width > 0 && r.bottom > -m && r.top < innerHeight + m;
+}
+if (typeof window !== 'undefined' && LOWMEM) setInterval(()=>{
+  const now = performance.now();
+  VIEWERS.forEach((v)=>{
+    if (v.state === 'live' && now - v.seen > RELEASE_MS){ v.state = 'losing'; v.at = now; v.renderer.domElement.dataset.idle = ''; v.renderer.forceContextLoss(); }
+    // if the browser never answers a loss or a restore, go by the context itself and ask again
+    else if ((v.state === 'losing' || v.state === 'back') && now - v.at > 2000){
+      const gl = v.renderer.getContext(); v.at = now;
+      if (!gl.isContextLost()) v.state = 'live'; else v.state = 'gone';
+    }
+  });
+}, 500);
+
 function lowMemContext(opts){
   if (opts.context) return opts;
   const canvas = opts.canvas || document.createElement('canvas');
@@ -280,8 +311,26 @@ export function studioT(THREE){
         if (LOWMEM) r = Math.min(r, hi === 1 && this.domElement.closest('.prod.offstage') ? 1.5 : 2);
         return setPixelRatio.call(this, r);
       };
+      let v = null;
+      if (LOWMEM){
+        // state: live -> losing (asked to give the context up) -> gone (it has) -> back (asked for it again) -> live
+        v = { renderer: this, seen: performance.now(), state: 'live', scenes: new Set() };
+        VIEWERS.add(v); this.domElement.dataset.idle = '';
+        this.domElement.addEventListener('webglcontextlost', ()=>{ v.state = 'gone'; });
+        // three.js builds its state again as the context comes back; the studio reflections are a render target, so make them again
+        this.domElement.addEventListener('webglcontextrestored', ()=>{
+          v.state = 'live'; v.scenes.forEach((sc)=>{ sc.environment = studioEnv(THREE, this); });
+        });
+      }
       this.render = (scene, cam)=>{
+        if (v){
+          if (!onScreen(this.domElement)) return;
+          v.seen = performance.now();
+          // the context can only be asked back once it is gone (the browser fires webglcontextlost a moment after it is given up)
+          if (v.state !== 'live'){ if (v.state === 'gone'){ v.state = 'back'; v.at = performance.now(); this.forceContextRestore(); } return; }
+        }
         const st = scene && scene.isScene ? prepare(this, scene) : null;
+        if (v && st) v.scenes.add(scene);
         if (st){
           // the reflections dim with the scene's own lights (the switch's dark mode)
           let sum = 0; scene.traverse((l)=>{ if ((l.isHemisphereLight || l.isDirectionalLight) && !l.userData.stage) sum += l.intensity; });
@@ -289,7 +338,9 @@ export function studioT(THREE){
           const k = st.base ? Math.min(1, sum/st.base) : 1;
           if (k !== st.k){ st.k = k; st.stage.setEnv(k); }
         }
-        return render.call(this, scene, cam);
+        const out = render.call(this, scene, cam);
+        if (v && !this.getRenderTarget()) delete this.domElement.dataset.idle;
+        return out;
       }; }
   }
 

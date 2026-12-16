@@ -206,6 +206,12 @@ function studio(T){
   return s;
 }
 
+// the studio's reflections, prefiltered for this renderer (made again after a lost context comes back)
+export function studioEnv(T, renderer){
+  const pm = new T.PMREMGenerator(renderer);
+  const env = pm.fromScene(studio(T), .02).texture; pm.dispose(); return env;
+}
+
 // ---------- the stage: lights, studio reflections and soft shadows ----------
 //   unit:   inches per scene unit, so the surface patterns keep their real size
 //   ground: world height of a floor that only shows the shadows (false for none)
@@ -215,8 +221,7 @@ function studio(T){
 export function realize(T, renderer, scene, { unit = 1, ground = 0, wall = null, lights = .9, key = [-.45, .8, .55], shadow = .22, env = 1, fill = .3 } = {}){
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   // no tone mapping, so the models keep their exact colours
-  const pm = new T.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(studio(T), .02).texture; pm.dispose();
+  scene.environment = studioEnv(T, renderer);
 
   // the model's size, from every mesh in the scene
   const box = new T.Box3(); scene.updateMatrixWorld(true);
