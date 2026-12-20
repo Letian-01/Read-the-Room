@@ -52,59 +52,22 @@ function piece(pts: Pt[], hinge: Pt, mats: THREE.Material[], VB: { w: number; h:
   return new THREE.Mesh(geo, mats);
 }
 
-// ---------- the tape's print, after Packaging/tape.png ----------
-// Yellow tape with a fine white grid, a ruler along one edge (inches, eighths), and the logo repeated
-// along it: the R mark with the stacked "read the room" wordmark, once in blues and once in greys.
-const TAPE_TILE = 12;                     // inches of tape before the print repeats
-const PPI = 128;                          // texture pixels per inch
+// ---------- the tape's print: Packaging/tape1.png ----------
+// Grey tape with a fine white grid, "cut to the chase!" along it and a ruler on one edge. public/included/tape.png
+// is that artwork cut to the tape's own edges and to one 0-12 run of its ruler, so it repeats end to end.
 const TAPE_W = 2.4;                       // tape width, inches (narrower on a small box: the print scales with it)
+const TAPE_PX = [3036, 295];              // the artwork's size, pixels
+const TAPE_TILE = TAPE_W * TAPE_PX[0] / TAPE_PX[1];   // inches of tape before the print repeats, at the artwork's proportions
 function tapeTexture(renderer: THREE.WebGLRenderer) {
   const cv = document.createElement("canvas");
-  cv.width = TAPE_TILE * PPI; cv.height = Math.round(TAPE_W * PPI);
-  const ctx = cv.getContext("2d")!, w = cv.width, h = cv.height;
+  [cv.width, cv.height] = TAPE_PX;
+  const ctx = cv.getContext("2d")!;
+  ctx.fillStyle = "#cccccc"; ctx.fillRect(0, 0, cv.width, cv.height);   // plain tape until the print loads
   const tex = new THREE.CanvasTexture(cv);
   tex.encoding = THREE.sRGBEncoding; tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-
-  const base = () => {
-    ctx.fillStyle = "#f2bf3c"; ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2;
-    const g = PPI * 0.3;
-    for (let x = 0; x <= w; x += g) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-    for (let y = h; y >= 0; y -= g) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-    // ruler along the bottom edge: eighths, quarters, halves, inches with numbers
-    ctx.strokeStyle = "rgba(120,86,20,.75)"; ctx.fillStyle = "rgba(120,86,20,.8)"; ctx.lineWidth = 2;
-    ctx.font = `600 ${Math.round(PPI * 0.13)}px "Helvetica Neue", Helvetica, Arial, sans-serif`; ctx.textAlign = "center";
-    for (let i = 0; i <= TAPE_TILE * 8; i++) {
-      const x = (i / 8) * PPI, len = i % 8 === 0 ? 0.32 : i % 4 === 0 ? 0.2 : i % 2 === 0 ? 0.14 : 0.09;
-      ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x, h - len * PPI); ctx.stroke();
-      if (i % 8 === 0 && i > 0 && i < TAPE_TILE * 8) ctx.fillText(String(i / 8), x, h - 0.42 * PPI);
-    }
-  };
-  base(); tex.needsUpdate = true;
-
-  // trim an image to its drawn area, optionally recoloured
-  const load = (src: string) => new Promise<HTMLImageElement>((res) => { const i = new Image(); i.onload = () => res(i); i.src = src; });
-  const trim = (img: HTMLImageElement, colour?: string) => {
-    const n = 1000, t = document.createElement("canvas"); t.width = t.height = n;
-    const c = t.getContext("2d")!; c.drawImage(img, 0, 0, n, n);
-    const d = c.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = 0, y1 = 0;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 8) {
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-    }
-    if (colour) { c.globalCompositeOperation = "source-in"; c.fillStyle = colour; c.fillRect(0, 0, n, n); }
-    return { c: t, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-  };
-  Promise.all(["/included/logo-blue.svg", "/included/logo-grey.svg", "/included/wordmark.svg"].map(load)).then(([rb, rg, wm]) => {
-    const sets = [[trim(rb), trim(wm, "#2f6aa3")], [trim(rg), trim(wm, "#333333")]];
-    const top = 0.14 * PPI, bottom = h - 0.5 * PPI, tall = bottom - top;   // logos stay clear of the ruler
-    sets.forEach(([r, m], k) => {
-      let x = (k * TAPE_TILE / 2 + 0.6) * PPI;
-      const rw = r.w * tall / r.h; ctx.drawImage(r.c, r.x, r.y, r.w, r.h, x, top, rw, tall);
-      x += rw + 0.25 * PPI;
-      const mw = m.w * tall / m.h; ctx.drawImage(m.c, m.x, m.y, m.w, m.h, x, top, mw, tall);
-    });
-    tex.needsUpdate = true;
-  });
+  const img = new Image();
+  img.onload = () => { ctx.drawImage(img, 0, 0, cv.width, cv.height); tex.needsUpdate = true; };
+  img.src = "/included/tape.png";
   return tex;
 }
 
@@ -220,7 +183,7 @@ function build(view: HTMLElement, root: HTMLElement, spec: BoxSpec, interactive:
   // one run of tape: its underside starts at p and runs `len` inches along dir; `up` points away from the
   // board, and the strip is TAPE_T thick that way. u counts inches along the tape so the print continues.
   // flip: which edge of the print goes to -z. The top strip, seen from outside the box, needs it
-  // turned over or the logo reads mirrored; the bottom strip is its reflection and reads right as it is.
+  // turned over or the print reads mirrored; the bottom strip is its reflection and reads right as it is.
   const run = (p: THREE.Vector3, dir: THREE.Vector3, up: THREE.Vector3, len: number, u0: number, flip: boolean, ply: number) => {
     const across = new THREE.Vector3(0, 0, 1).multiplyScalar(TW / 2), lift = up.clone().multiplyScalar(TAPE_T);
     const a = p.clone().sub(across), b = p.clone().add(across);
